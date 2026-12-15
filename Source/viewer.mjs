@@ -222,10 +222,29 @@ async function start(script){
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',read,{once:true})
  else read()})
  let qualityStart=0,epoch=0,manual=false,qualityReady=false
+ function setCube(ready){
+ const label=ready?'Full 3D quality ready':'Load full 3D quality'
+ $('best').setAttribute('aria-label',label);$('best').title=label
+ $('best').setAttribute('aria-pressed',String(ready))
+ }
+ // Keep the first frame clear until the visitor starts interacting.
+ function showPending(){
+ if(qualityReady||manual||want===0||want===1)return
+ manual=true;qualityStart=performance.now()
+ $('busy').hidden=false;stage.setAttribute('aria-busy','true')
+ if(cur?.level===2&&premium)finishQuality()
+ }
+ for(const event of ['pointerdown','wheel','touchstart']){
+ stage.addEventListener(event,showPending,{capture:true,passive:true})
+ }
+ for(const control of ['play','reset','openButton','progress','pan','plus','minus','pieces']){
+ $(control).addEventListener('pointerdown',showPending,{capture:true,passive:true})
+ }
+ document.addEventListener('keydown',e=>{if(e.target===canvas||e.target===document.body)if(e.key.startsWith('Arrow')||[' ','+','-','='].includes(e.key))showPending()})
  function resetFeedback(){
  ++epoch;premium=false;manual=false;qualityReady=false
  $('busy').hidden=true;$('stage').setAttribute('aria-busy','false')
- $('bestLabel').textContent='Best quality';$('best').classList.remove('loading');$('best').setAttribute('aria-pressed','false')
+ setCube(false);$('best').classList.remove('loading');$('best').setAttribute('aria-pressed','false')
  }
  function finishQuality(){
  if(!premium||!cur||cur.level!==2)return
@@ -235,16 +254,16 @@ async function start(script){
  if(token!==epoch||!premium||cur?.level!==2)return
  manual=false;qualityReady=true
  $('busy').hidden=true;$('stage').setAttribute('aria-busy','false')
- $('best').classList.remove('loading');$('best').setAttribute('aria-pressed','true');$('bestLabel').textContent='Best quality ✓'
+ $('best').classList.remove('loading');$('best').setAttribute('aria-pressed','true');setCube(true)
  $('status').textContent='A · Studio lighting and supersampling'
- },Math.max(0,(manual&&!reduced?1240:0)-(performance.now()-qualityStart)))))
+ },Math.max(0,(manual&&!reduced?580:0)-(performance.now()-qualityStart)))))
  }
  function refine(show){
- if(show&&manual)return
+ if(show&&(manual||qualityReady))return
  if(!show&&(want!==-1||qualityReady||manual||!versions[2]))return
  premium=true;manual=show;qualityStart=performance.now()
  if(show){$('quality').value='2';want=2;$('busy').hidden=false;$('stage').setAttribute('aria-busy','true')}
- $('best').classList.add('loading');$('bestLabel').textContent='Refining…'
+ $('best').classList.add('loading');setCube(false)
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
  if(!premium)return
  if(versions[2]){if(cur===versions[2])finishQuality();else choose()}
@@ -270,7 +289,7 @@ async function start(script){
  key.castShadow=cur.level>0;floor.visible=false;renderer.shadowMap.needsUpdate=true
  $('status').textContent=resultNames[cur.level]+' detail active'
  app.dataset.detail='CBA'[cur.level];if(cur.level===2){
- if(!premium&&want===-1){premium=true;qualityStart=performance.now()}
+ if(!premium){premium=true;if(!manual)qualityStart=performance.now()}
  if(premium)finishQuality()
  }
  updateSize();redraw()
@@ -285,6 +304,7 @@ async function start(script){
  try{let url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));worker=new Worker(url);URL.revokeObjectURL(url);worker.onmessage=e=>receive(e.data);worker.onerror=fallback}catch{worker=null}
  ask(2)
  function configure(){
+ app.style.setProperty('--dye',leathers[leather][0])
  if(!cur)return
  cur.parts.Porsche.visible=variant==='Porsche';cur.parts.Cups.visible=variant==='Cups'
  finish(cur.m,leather,cloth);redraw()}
@@ -442,7 +462,7 @@ async function start(script){
  $('done').onclick=()=>showPanel(false)
  $('quality').onchange=()=>{resetFeedback();want=Number($('quality').value);ask(want===-1?2:want);choose();updateSize()
  if(cur)$('status').textContent=resultNames[cur.level]+' detail active'
- if(want===-1&&cur?.level===2)refine(false)}
+ if(cur?.level===2&&(want===-1||want===2)){premium=true;finishQuality()}}
  $('shade').onclick=()=>{shadows=!shadows;$('shade').setAttribute('aria-pressed',shadows)
  foot.visible=shadows;redraw()}
  $('reset').onclick=()=>{stop();centerView();if(selection){home(selection);return}opening(0);home(null);targetYaw=-.52;targetPitch=.236}
@@ -573,6 +593,12 @@ async function start(script){
  dock.onclick=()=>{if(!returning)isolate(null)}
  function centerView(){panX=panY=vu=vv=0;targetZoom=1;if(panMode)$('pan').click()}
  function toggleBox(){upperGoal=upperGoal>.5?0:1;redraw()}
+ // Leave clearance for the bottom controls, including the edge of the lowered flap.
+ function openFrame(w,h){
+ const margin=w<721?167:128
+ const usable=Math.max(.49,Math.min(w<721?.68:.75,(h-margin-65)/h))
+ return {fit:usable,offset:w<721?.046:Math.min(.045,31/h)}
+ }
  function dockPose(w,h,phase){
  if(!phase){if(dockKey){preview.width=preview.height=1}preview.hidden=dock.hidden=true;dockKey='';return}
  const src=cur.parts[selection],key=[selection,w,h,variant,leather,cloth,d,cur.level].join('/')
@@ -580,10 +606,10 @@ async function start(script){
  dockKey=key
  const c=camera.clone(),pitch0=d?.592:.165,yaw0=d?-.21:-.1
  const at=new V(0,38.2-3.4*d,6+8*d)
- const vr=1/Math.tan(c.fov*PI/360),frac=h<565?.608:w<721?.68:.75
+ const vr=1/Math.tan(c.fov*PI/360),frac=openFrame(w,h).fit
  const r=Math.max((99.7+16*d)/frac,62/(w<721?.84:.825)/c.aspect)*.5*vr+7
  c.zoom=1;c.position.set(r*Math.sin(yaw0)*Math.cos(pitch0),at.y+r*Math.sin(pitch0),at.z+r*Math.cos(yaw0)*Math.cos(pitch0))
- c.near=.4;c.lookAt(at);c.setViewOffset(w,h,0,(w<721&&h>565?.046:h<565?.024:.021)*h,w,h)
+ c.near=.4;c.lookAt(at);c.setViewOffset(w,h,0,openFrame(w,h).offset*h,w,h)
  const visible=src.visible;src.visible=false
  cur.root.traverse(o=>o.layers.enable(0))
  renderer.shadowMap.needsUpdate=true;renderer.render(scene,c)
@@ -628,7 +654,7 @@ async function start(script){
  let z=f*6+8*d,cy=22+17.4*l-1.2*f-3.4*d
  let targetHeight=58.7+38*l+3*f+16*d,span=59+3*f
  const vr=1/Math.tan(camera.fov*PI/360)
- let frac=h<565?.608:narrow?.68:.75
+ let frac=openFrame(w,h).fit
  if(side)frac=.78
  let distance=Math.max(targetHeight/frac,span/(narrow?.84:.825)/camera.aspect)*.5*vr+7
 
@@ -640,7 +666,8 @@ async function start(script){
  if(selection){
  let size=measure[selection].size,diag=Math.hypot(size.x,size.z)
  let big=Math.max(diag,size.y*1.14)
- let dest=vr*.5*Math.max(big/frac,diag/.79/camera.aspect)*1.065
+ const partFit=h<565?.608:narrow?.68:.75
+ let dest=vr*.5*Math.max(big/partFit,diag/.79/camera.aspect)*1.065
  if(selection==='Coffee')dest*=.78;if(selection==='Machine')dest*=.84;if(selection==='Porsche')dest*=.816;if(smallItem(selection))dest*=.95;if(['Cup','CupBack','TeaCup','TeaBack'].includes(selection))dest*=.885
  if(selection==='Box'){
  dest*=1+.19*smooth(upperOpen)
@@ -656,7 +683,7 @@ async function start(script){
   let r=distance;camera.zoom=zoom*((square/h)*(1-depart)+depart)
  camera.position.set(at.x+r*Math.sin(yaw)*Math.cos(pitch),at.y+r*Math.sin(pitch),at.z+r*Math.cos(yaw)*Math.cos(pitch))
  camera.near=Math.max(.15,r*.095);camera.lookAt(at)
- camera.setViewOffset(w,h,-panX*w+square*.039*(1-depart),square*.045*(1-depart)+((side?-.027:narrow&&h>565?.046:h<565?.024:.021)*depart-panY)*h,w,h)
+ camera.setViewOffset(w,h,-panX*w+square*.039*(1-depart),square*.045*(1-depart)+((side?-.027:openFrame(w,h).offset)*depart-panY)*h,w,h)
  app.classList.toggle('zooming',Math.abs(targetZoom-1)>.035)
  const phase=selection&&amount>=.31?.001+.999*smooth((amount-.31)/.58):0
  dockPose(w,h,phase)

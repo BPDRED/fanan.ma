@@ -63,27 +63,35 @@ h1{font-size:31px}.eyebrow{margin:0;font-size:9px;letter-spacing:.12em}.controls
 }
 @media(max-width:400px){.pill{padding:0 11px}.open #openButton svg{display:none}#custom{padding:0 10px}.actions{gap:4px}footer{gap:7px}}
 @media(max-height:565px){.caption,#tip{display:none}footer{display:flex;bottom:22px}header{top:12px}.pill{height:36px}.logo{font-size:18px}.logo span{font-size:14px}}
-#best{font-size:12px;padding:0 16px;border-radius:22px;border:1px solid #0002;background:#fff9}#best i{width:11px;height:11px;border:1px solid;transform:rotate(45deg)}#best.loading i{animation:spinning .68s linear infinite;border-radius:50%;border:2px solid #0002;border-top-color:#6a381b}#best[aria-pressed=true] i{background:#9b5527;color:#9b5527}aside a{color:inherit}@keyframes spinning{to{transform:rotate(405deg)}}
+aside a{color:inherit}
 @media(max-width:1060px){#tip{top:auto;bottom:116px;background:#fffc;padding:4px 12px;border-radius:26px}.open #tip{display:none}}
-@media(max-width:720px){#best{font-size:11px;gap:5px;padding:0 10px}#best i{width:8px;height:8px}#tip{bottom:139px}.icons{gap:4px}.icons .icon{width:32px;height:32px}}
+@media(max-width:720px){#tip{bottom:139px}.icons{gap:4px}.icons .icon{width:32px;height:32px}}
 @media(max-width:379px){#expand{display:none}.caption .eyebrow{display:none}}
 
-#busy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;background:rgba(249,248,247,.69);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);pointer-events:auto}
-#busy span{font-size:10px;text-transform:uppercase;letter-spacing:.2em;color:#402a20;margin-top:35px}
-#busy b{display:block;perspective:220px}
-#cube{display:block;position:relative;width:38px;height:38px;transform:rotateX(-25deg) rotateY(35deg);transform-style:preserve-3d;animation:turn 2.2s linear infinite}
-#cube i{position:absolute;inset:0;border:1px solid #63351c;background:linear-gradient(145deg,#c79160e8,#9f5f31f7);box-shadow:inset 0 0 0 2px #f5d9bb66}
-#cube i:nth-child(1){transform:translateZ(19px)}#cube i:nth-child(2){transform:rotateY(90deg) translateZ(19px);background:#784426}
-#cube i:nth-child(3){transform:rotateY(180deg) translateZ(19px)}
-#cube i:nth-child(4){transform:rotateY(270deg) translateZ(19px);background:#784426}
-#cube i:nth-child(5){transform:rotateX(90deg) translateZ(19px);background:#e2b487}
-#cube i:nth-child(6){transform:rotateX(-90deg) translateZ(19px)}
-@keyframes turn{0%{transform:rotateX(-24deg) rotateY(35deg)}50%{transform:rotateX(-34deg) rotateY(215deg)}100%{transform:rotateX(-24deg) rotateY(395deg)}}
+
+/* Gray while preparing, then the selected dye. No printed quality label. */
+#best{border:0;padding:0;color:#777b80;background:none;transition:color .28s}
+#best[aria-pressed=true]{color:var(--dye,#b15f38)}
+#best svg{width:72%;height:72%;stroke-width:1.86}
+#best:hover{background:#fff8}
+#busy{position:absolute;z-index:6;inset:0;display:grid;place-items:center;touch-action:none;cursor:progress;background:rgba(246,247,248,.58);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.scan,.scan b{display:grid;place-items:center;position:relative;width:80px;height:80px;color:#53575b}
+.scan svg{position:absolute;inset:0;width:100%;height:100%;stroke-width:1.42}
+.scan b{perspective:340px}
+#cube{display:block;position:relative;transform-style:preserve-3d;transform:rotateX(-31deg) rotateY(45deg);width:28px;height:28px;will-change:transform;animation:orbitCube 2.8s linear infinite}
+#cube i{position:absolute;inset:0;backface-visibility:hidden;background:rgba(242,244,246,.38);border:1.7px solid currentColor;border-radius:1px}
+#cube i:nth-child(1){transform:translateZ(14px)}
+#cube i:nth-child(2){transform:rotateY(90deg) translateZ(14px)}
+#cube i:nth-child(3){transform:rotateY(180deg) translateZ(14px)}
+#cube i:nth-child(4){transform:rotateY(-90deg) translateZ(14px)}
+#cube i:nth-child(5){transform:rotateX(90deg) translateZ(14px)}
+#cube i:nth-child(6){transform:rotateX(-90deg) translateZ(14px)}
+@keyframes orbitCube{0%{transform:rotateX(-31deg) rotateY(45deg)}50%{transform:rotateX(-24deg) rotateY(225deg)}100%{transform:rotateX(-31deg) rotateY(405deg)}}
 button:disabled{opacity:.45;cursor:wait}
-@media(prefers-reduced-motion:reduce){#cube,#best.loading i{animation:none}}
+@media(prefers-reduced-motion:reduce){#cube{animation:none}}
 @media(max-width:949px){aside{padding-bottom:max(24px,env(safe-area-inset-bottom))}aside>.row:first-child{position:sticky;top:-21px;z-index:2;padding:10px 0;background:var(--paper)}aside .options:first-of-type{margin-top:12px}header{top:max(16px,env(safe-area-inset-top))}footer{bottom:max(28px,calc(17px + env(safe-area-inset-bottom)))}}
 @media(max-width:720px){.caption h1{font-size:clamp(24px,7.55vw,31px)}.caption{gap:8px}.caption .eyebrow{font-size:8px}#tip{bottom:max(136px,calc(120px + env(safe-area-inset-bottom)))}.open .pill{padding:0 10px}.open #custom svg{display:none}.open .actions{gap:5px}}
-@media(max-width:360px){:root{--margin:12px}.pill{font-size:11px;padding:0 8px}.pill svg{display:none}.icons .icon{width:30px;height:30px}#best{padding:0 8px}.open .pill{padding:0 8px}}
+@media(max-width:360px){:root{--margin:12px}.pill{font-size:11px;padding:0 8px}.pill svg{display:none}.icons .icon{width:30px;height:30px}.open .pill{padding:0 8px}}
 @media(max-height:660px){#tip{display:none}}
 @media(min-width:840px) and (max-width:1060px) and (min-height:661px){#tip{top:31px;bottom:auto;background:none;left:41%}}
 @media(min-width:721px) and (max-width:839px){#tip{display:none}}
@@ -118,9 +126,9 @@ footer{bottom:max(46px,calc(42px + env(safe-area-inset-bottom)))}
 main #tip,main.open #tip{font-size:10px;bottom:max(7px,env(safe-area-inset-bottom))}
 main.inspect footer{bottom:max(35px,calc(28px + env(safe-area-inset-bottom)))}
 #dock{height:min(135px,17dvh);bottom:max(38px,calc(29px + env(safe-area-inset-bottom)))}
-#expand{display:none}#best{font-size:10px;padding:0 8px}
+#expand{display:none}
 }
-@media(max-width:375px){.open .pill,.open #drawerButton,.open #openButton{padding:0 8px;font-size:11px}.actions{gap:3px}.logo{font-size:16px}.logo span{font-size:12px}#best i{display:none}}
+@media(max-width:375px){.open .pill,.open #drawerButton,.open #openButton{padding:0 8px;font-size:11px}.actions{gap:3px}.logo{font-size:16px}.logo span{font-size:12px}}
 @media(max-height:565px){footer{bottom:24px}.inspect .caption{display:block}main:not(.inspect) #tip{display:none}#dock{height:90px;bottom:14px}main.inspect #tip{bottom:5px}}
 @media(min-width:950px){main.withPanel .controls{margin-left:auto}main.withPanel #custom{visibility:hidden}}
 
@@ -129,13 +137,13 @@ main.inspect footer{bottom:max(35px,calc(28px + env(safe-area-inset-bottom)))}
 @media(max-width:720px) and (max-height:565px){.caption{display:block;width:auto}.caption h1{font-size:22px}.caption .eyebrow{display:none}main:not(.inspect) .controls{margin:0}.open .pill{font-size:11px;padding:0 7px}}
 @media(max-width:490px) and (max-height:565px){main:not(.inspect) .caption{width:100%}}
 
-#best{white-space:nowrap}.zooming .caption{text-shadow:0 1px 12px #fff,0 0 8px #fff,0 0 4px #fff}
-@media(max-width:330px){#play{display:none}#best{font-size:10px}main #tip,main.open #tip{font-size:9px}main.open .pill,main.open #drawerButton,main.open #openButton{font-size:10px;padding:0 5px}}
+.zooming .caption{text-shadow:0 1px 12px #fff,0 0 8px #fff,0 0 4px #fff}
+@media(max-width:330px){#play{display:none}main #tip,main.open #tip{font-size:9px}main.open .pill,main.open #drawerButton,main.open #openButton{font-size:10px;padding:0 5px}}
 </style></head><body>
 <main id="app">
-<div id="stage"><div id="busy" hidden role="status"><b aria-hidden="true"><strong id="cube"><i></i><i></i><i></i><i></i><i></i><i></i></strong></b><span>Rendering best quality</span></div><img id="poster" src="POSTER_DATA" alt="Cognac leather chest with houndstooth panels"><div id="loading" hidden></div></div>
+<div id="stage"><div id="busy" hidden role="status" aria-label="Loading 3D model"><div class="scan" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 3H6a3 3 0 0 0-3 3v3m20-6h3a3 3 0 0 1 3 3v3M3 23v3a3 3 0 0 0 3 3h3m20-6v3a3 3 0 0 1-3 3h-3"/></svg><b><strong id="cube"><i></i><i></i><i></i><i></i><i></i><i></i></strong></b></div></div><img id="poster" src="POSTER_DATA" alt="Cognac leather chest with houndstooth panels"><div id="loading" hidden></div></div>
 <header><div class="logo">ELEMENTO<span>EDITION</span></div>
-<div class="icons"><button id="best" aria-pressed="false"><i></i><span id="bestLabel" aria-live="polite">Best quality</span></button><button id="custom" class="icon" title="Customize" aria-label="Customize" data-i="sliders"></button><button id="reset" class="icon" aria-label="Reset view" title="Reset view" data-i="reset"></button><button id="play" class="icon" aria-label="Play presentation" title="Play presentation" data-i="play"></button><button id="expand" class="icon" aria-label="Full screen" title="Full screen" data-i="expand"></button></div></header>
+<div class="icons"><button id="best" class="icon" aria-label="Load full 3D quality" title="Load full 3D quality" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 3H6a3 3 0 0 0-3 3v3m20-6h3a3 3 0 0 1 3 3v3M3 23v3a3 3 0 0 0 3 3h3m20-6v3a3 3 0 0 1-3 3h-3"/><path d="m16 6.6 8.4 4.75v9.3L16 25.4l-8.4-4.75v-9.3L16 6.6ZM7.6 11.35 16 16.1l8.4-4.75M16 16.1v9.3"/></svg></button><button id="custom" class="icon" title="Customize" aria-label="Customize" data-i="sliders"></button><button id="reset" class="icon" aria-label="Reset view" title="Reset view" data-i="reset"></button><button id="play" class="icon" aria-label="Play presentation" title="Play presentation" data-i="play"></button><button id="expand" class="icon" aria-label="Full screen" title="Full screen" data-i="expand"></button></div></header>
 <button id="dock" hidden title="Return to chest" aria-label="Return to chest"><span data-i="back"></span></button><div id="tip"><i data-i="orbit"></i>Drag to rotate <span>·</span> Scroll to open</div>
 <div id="tools"><button class="icon" id="pan" aria-label="Pan view" title="Pan view · Shift + drag" aria-pressed="false" data-i="pan"></button><button class="icon" id="plus" title="Zoom in" aria-label="Zoom in" data-i="plus"></button><button class="icon" id="minus" title="Zoom out" aria-label="Zoom out" data-i="minus"></button></div>
 <footer>
