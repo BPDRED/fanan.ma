@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {make,pose,smooth,finish,arrangePods} from './chest.mjs'
+import {make,pose,smooth,finish,arrangePods,leathers} from './chest.mjs'
 import maps from './embedded.json'
 function buildGeometry(level,binary){
  const {root}=make(level,{},false,binary),transfers=[]
@@ -117,7 +117,7 @@ async function start(script){
  m.Frame.normalMap=texture['nappa-n'];m.Border.normalMap=texture['nappa-n']
  for(let b of [m.Frame,m.Border])b.normalScale.setScalar(.46)
  }
- if(level===2)for(let [key,cc,roughness] of [['Silver',.59,.16],['Porcelain',.32,.146],['Glaze',.22,.19],['Piano',.29,.1],['Glass',.505,.056],['Hide',.115,.352],['Windows',.42,.135],['Brass',.17,.156]]){
+ if(level===2)for(let [key,cc,roughness] of [['Silver',.59,.16],['Porcelain',.32,.146],['Glaze',.22,.19],['Piano',.29,.1],['Glass',.505,.056],['Hide',.065,.42],['Windows',.42,.135],['Brass',.17,.156]]){
  const orig=m[key],phys=new T.MeshPhysicalMaterial()
  T.MeshStandardMaterial.prototype.copy.call(phys,orig)
  phys.defines={STANDARD:'',PHYSICAL:''};phys.clearcoat=cc;phys.clearcoatRoughness=roughness;m[key]=phys
@@ -148,8 +148,12 @@ async function start(script){
  `)
  }}
  // Recess and corner attenuation, evaluated at the fragment, fixed to the cabinet.
- for(let key of ['Hide','Frame','Border','Lining','Edge','Rubber','Inox','Chrome','Aluminum','Porcelain','Milk','Piano','Hem','Trim']){
+ for(let key of ['Hide','Frame','Border','Lining','Edge','Thread','BrownThread','Pad','Well','Ridge','Rubber','Inox','Chrome','Aluminum','Porcelain','Milk','Piano','Hem','Trim']){
  const mat=m[key]
+ const dye=['Hide','Border','Frame','Lining','Edge','Pad','Well','Ridge','Thread','BrownThread'].includes(key)
+ const trim=key==='Thread'||key==='BrownThread'
+ const field=key==='Border'||key==='Frame'
+ mat.customProgramCacheKey=()=>dye?(field?'frame-dye':trim?'line-dye':'leather-dye'):'cabinet-light'
  mat.onBeforeCompile=shader=>{
  shader.vertexShader='varying vec3 vRoom;\n'+shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRoom=(modelMatrix*vec4(transformed,1.)).xyz;')
  shader.uniforms.uRecess=recess;shader.fragmentShader='uniform float uRecess; varying vec3 vRoom;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -160,14 +164,26 @@ async function start(script){
  insideRoom*=1.-underShelf*.53;
  float edgeRoom=min(abs(abs(pRoom.x)-15.9),min(abs(pRoom.y-7.25),abs(pRoom.z+19.89)));
  float edgeRamp=.77+.23*smoothstep(.05,2.7,edgeRoom);
+ // Keep the same diffuse dye under grazing light while preserving grain and moving specular detail.
+ ${dye?`
+ float grainLight=clamp(dot(normal-nonPerturbedNormal,normalize(vec3(-.66,.7,.19))),-.36,.36);
+ float exposure=${trim?'0.78':field?'0.86':'0.782'};
+ vec3 dyeBase=diffuseColor.rgb*(exposure+grainLight*.87);
+ vec3 deltaLux=outgoingLight-dyeBase;
+ // Limit the wash of the overhead softbox across horizontal leather surfaces.
+ float upward=smoothstep(.38,.99,inverseTransformDirection(nonPerturbedNormal,viewMatrix).y);
+ vec3 lit=mix(dyeBase,outgoingLight,(1.-.61*upward)*${trim?'.38':'.735'});
+ outgoingLight=lit+max(deltaLux-vec3(.27),vec3(0.))*.095;
+ outgoingLight*=mix(1.,.23+.77*insideRoom*edgeRamp,maskRoom*uRecess);
+ outgoingLight=pow(max(vec3(0.),outgoingLight),vec3(1.065))*1.037;
+ `:`
  outgoingLight*=mix(1.,insideRoom*edgeRamp,maskRoom*uRecess);
  outgoingLight=pow(max(vec3(0.),outgoingLight),vec3(1.082))*1.047;
+ `}
  #include <opaque_fragment>
  `)
  }}
 
- const tinyGrain=m.Hide.clone();tinyGrain.normalScale.setScalar(level===2?1.43:.96)
- tinyGrain.onBeforeCompile=m.Hide.onBeforeCompile;tinyGrain.color=m.Hide.color
  const paperCuts=['Wine','Navy']
  for(let key of paperCuts){
  const mat=m[key]
@@ -177,11 +193,11 @@ async function start(script){
  function get(o){let b
  if(o.m){let geo=new T.BufferGeometry()
  for(let [k,v] of Object.entries(o.a))geo.setAttribute(k,new T.BufferAttribute(v,k==='uv'?2:3))
- b=new T.Mesh(geo,o.m==='Hide'&&/^(Machine|Drawer|Insert|Box|Cup|CupBack|Cabinet|Front|Reservoir)_/.test(o.name)?tinyGrain:m[o.m]);b.castShadow=o.s;b.receiveShadow=true}
+ b=new T.Mesh(geo,m[o.m]);b.castShadow=o.s;b.receiveShadow=true}
  else{b=new T.Group();parts[o.name]=b;o.k.forEach(child=>b.add(get(child)))}
  b.name=o.name;b.position.fromArray(o.p);b.quaternion.fromArray(o.r);return b}
  let root=get(tree)
- // Material gradients on the suede drawer base, folded leather and rolled edges.
+ // Vary glaze thickness toward the foot of the espresso cups.
  function bakeLayer(label,material,soften){
  let o=parts[label].children.find(q=>q.isMesh&&q.material.name===material)
  if(!o)return
@@ -191,18 +207,7 @@ async function start(script){
  const mat=o.material.clone();mat.onBeforeCompile=o.material.onBeforeCompile;mat.vertexColors=true;mat.color=o.material.color
  o.material=mat
  }
- bakeLayer('Frother','Hide',(x,y,z)=>.54+.46*smooth(Math.min(y/2.7,Math.abs(y-1.61)/.73,Math.abs(y-15.48)/.62)))
- bakeLayer('Box','Hide',(x,y,z)=>.67+.33*smooth(Math.min(y,Math.abs(y-4.065)*4)))
- bakeLayer('Machine','Hide',(x,y,z)=>.63+.37*smooth((y-.18)/5))
- bakeLayer('Drawer','Hide',(x,y,z)=>.72+.28*smooth(Math.min(y*1.94,(5.4-y)*1.74)))
- for(let k of ['Cup','CupBack']){
- bakeLayer(k,'Porcelain',(x,y,z)=>.46+.54*smooth((y-.348)/1.98))
- bakeLayer(k,'Hide',(x,y,z)=>.706+.294*smooth(y/.35))
- }
- for(let k of ['Machine','Drawer','Box','Cup','CupBack','Frother'])for(let child of parts[k].children){
- if(child.isMesh&&child.material.name==='Hide'){child.material.color=m.Hide.color;if(k==='Box')child.material.normalScale.setScalar(.78)}
- }
-
+ for(const k of ['Cup','CupBack'])bakeLayer(k,'Porcelain',(x,y,z)=>.46+.54*smooth((y-.348)/1.98))
  for(let [p,w,h,x,y,z] of [['Machine',17,43,0,.016,0],['Frother',14,14,0,.017,0],['Cup',13,13,0,.02,0],['CupBack',13,13,0,.02,0],['Porsche',13,31,0,.018,0],['Box',17,13,0,.012,0]])occlusion(parts[p],w,h,x,y,z,.76)
  return {root,m,parts,level}}
  let mapsReady=Promise.all(mapJobs)
@@ -411,7 +416,7 @@ async function start(script){
  function items(){
  $('pieces').replaceChildren()
  for(let k of order()){let b=document.createElement('button');b.disabled=!!moving;b.innerHTML=labels[k]+ico('arrow');b.onclick=()=>{showPanel(false);isolate(k)};$('pieces').append(b)}}
- for(let [container,opts] of [['leather',{Cognac:'#b36736',Espresso:'#502e23',Oxblood:'#722432',Onyx:'#262525'}],['fabric',{Ivory:'#e7e2d6',Sand:'#bd9265',Slate:'#858599'}]]){
+ for(let [container,opts] of [['leather',Object.fromEntries(Object.entries(leathers).map(([k,a])=>[k,a[0]]))],['fabric',{Ivory:'#e7e2d6',Sand:'#bd9265',Slate:'#858599'}]]){
  let row=$(container)
  for(let [key,color] of Object.entries(opts)){
  let b=document.createElement('button');b.title=key;b.setAttribute('aria-label',key)

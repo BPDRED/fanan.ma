@@ -3,11 +3,16 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 const PI=Math.PI, H=PI/2, V=T.Vector3
-export const leathers={Cognac:['#a8561f','#693015','#dd9763','#bc7e57'],Espresso:['#603624','#3f221a','#97674f','#82533c'],Oxblood:['#802832','#4d1820','#bb6665','#884c48'],Onyx:['#292927','#101010','#636060','#545352']}
+// One dye and stitch combination per finish. Folded edges, thread channels and lining use this dye.
+export const leathers={Cognac:['#9c4d25','#d69b68'],Espresso:['#603624','#af8064'],Oxblood:['#802832','#ce7a74'],Onyx:['#292927','#87847e']}
 export function finish(m,key,cloth){
- const [base,edge,thread,lining]=leathers[key]
- for(let a of ['Hide','Edge','Thread','Lining'])m[a].color.set({Hide:base,Edge:edge,Thread:thread,Lining:lining}[a])
- m.Pad.color.copy(m.Lining.color);m.Well.color.copy(m.Edge.color);m.Welt.color.copy(m.Hide.color);m.Border.color.copy(m.Hide.color);m.Frame.color.copy(m.Hide.color);m.Pepita.color.set(cloth==='Ivory'?0xffffff:cloth==='Sand'?0xe4b481:0xababca)
+ const [base,thread]=leathers[key]
+ const dye=m.Hide.color.set(base)
+ for(const part of ['Welt','Border','Frame','Edge','Well','Pad','Lining'])m[part].color=dye
+ m.Thread.color.set(thread)
+ m.BrownThread.color=m.Thread.color
+ m.Ridge.color.copy(dye).multiplyScalar(.24)
+ m.Pepita.color.set(cloth==='Ivory'?0xffffff:cloth==='Sand'?0xe4b481:0xababca)
 }
 export function make(tier,tex,shadersOnly=false,binary=null){
  const m={}, N=[16,36,72][tier], A=tier===2
@@ -15,7 +20,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  const o=new T.MeshStandardMaterial({name,color,roughness:rough,metalness:metal,map:tex[map]||null,normalMap:tier?tex[nrm]||null:null,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1})
  if(o.normalMap)o.normalScale.setScalar(tier===1?.65:1)
  m[name]=o;return o}
- mat('Border',0xffffff,.48,0,'border');mat('Frame',0xffffff,.48,0,'frame');mat('Hide',0xffffff,.5,0,'nappa','nappa-n');mat('Lining',0xffffff,.96,0,'lining')
+ mat('Border',0xffffff,.5,0,'border');mat('Frame',0xffffff,.5,0,'frame');mat('Hide',0xffffff,.5,0,'nappa','nappa-n');mat('Lining',0xffffff,.96,0,'lining')
  mat('Pepita',0xffffff,.92,0,'pepita')
  mat('Edge',0x864221,.69);mat('Thread',0xc6854b,.74)
  
@@ -28,7 +33,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  mat('Ridge',0x341906,.72);mat('Welt',0xa56032,.52,0,'nappa');mat('Seat',0x554d44,.51)
  mat('Aluminum',0xfcfcfb,.254,.815)
  mat('Trim',0xeae9e4,.27,.82)
- mat('BrownThread',0x6b3519,.82)
+ mat('BrownThread',0x6b3519,.74)
  mat('Piano',0x121212,.15,.23);mat('Rubber',0x171615,.65);mat('Gasket',0x302522,.43)
  mat('Glass',0xcad7ea,.065,.21,null,null,.275);mat('Porcelain',0x96928d,.163,0,'satin','paper-n');m.Porcelain.normalScale.setScalar(.027);mat('Milk',0xe2e1de,.234)
  mat('Silver',0xe1e0dd,.28,.65);mat('Windows',0x151d20,.117,.32,null,null,.76);mat('Red',0xaf1012,.24,.32)
@@ -218,7 +223,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  const sleeve=group(s===1?'Fuoco':'Terra',coffee,0,0,s===1?-.332:-5.285)
  box(sleeve,s===1?'Wine':'Navy',27.8,3.78,4.19,0,1.9,0,.078)
  for(let sgn of [-1,1]){
- box(sleeve,'BrownThread',.023,3.64,.021,sgn*13.779,1.901,2.086,.01)
+ box(sleeve,'Ridge',.023,3.64,.021,sgn*13.779,1.901,2.086,.01)
  box(sleeve,'Ridge',.031,.023,4.09,sgn*13.762,3.789,0,.008)
  }
  for(let t of [-1,1]){
@@ -264,7 +269,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  let cup=group(i?'CupBack':'Cup',kit,0,0,i?-2.54:11.6)
  turned(cup,'Edge',[[0,0],[4.53,0],[4.605,.03],[4.64,.095],[4.64,.245],[4.606,.289],[0,.29]],0,0,0)
  cyl(cup,'Hide',4.602,.11,0,.293,0);ring(cup,'Hide',4.545,.055,0,.293,0,H)
- ring(cup,'BrownThread',4.286,.022,0,.349,0,H)
+ ring(cup,'Ridge',4.286,.022,0,.349,0,H)
  running(cup,4.281,.372,'Thread',true,.285,.06)
  turned(cup,'Porcelain',[[0,.35],[1.69,.35],[1.785,.356],[1.865,.388],[1.944,.461],[2.024,.56],[2.195,.851],[2.36,1.209],[2.501,1.634],[2.637,2.166],[2.781,2.928],[2.88,3.872],[2.95,4.934],[2.997,6.282],[3.002,6.589],[2.994,6.68],[2.961,6.735],[2.85,6.761]],0,0,0)
  turned(cup,'InteriorGlaze',[[2.91,6.75],[2.857,6.769],[2.816,6.735],[2.784,6.63],[2.77,6.18],[2.712,5.04],[2.58,3.55],[2.395,2.43],[2.247,1.94],[2.083,1.593],[1.82,1.303],[1.536,1.122],[1.14,1.023],[.555,.987],[.147,.98],[0,.98]],0,0,0)
@@ -395,7 +400,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  // Use a common physical grain scale per face. Keep the frother's cylindrical unwrap.
  if(['Hide','Pad','Wine','Navy','Well'].includes(o.material.name)&&p!==froth){
  const pos=g.attributes.position,uv=g.attributes.uv
- const [w,h]=o.material.name==='Hide'?(p===mach?[17.3,7.41]:p===acc?[7.88,3.38]:[12.6,5.4]):[7,7]
+ const [w,h]=o.material.name==='Hide'?([12.6,5.4]):[7,7]
  const a=new V(),b=new V(),c=new V()
  for(let i=0;i<pos.count;i+=3){
  a.fromBufferAttribute(pos,i);b.fromBufferAttribute(pos,i+1).sub(a);c.fromBufferAttribute(pos,i+2).sub(a);b.cross(c)
