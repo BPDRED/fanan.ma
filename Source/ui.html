@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Montlhéry Collector · Elemento Edition</title>
+<style>
+:root{color-scheme:light;--ink:#2b231d;--muted:#72675e;--rule:#5c48342b;--margin:clamp(18px,3.5vw,65px);--paper:#faf8f4}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:14px/1.4 'Helvetica Neue',Arial,sans-serif;background:#f1f2f3}
+main{position:relative;isolation:isolate;height:100vh;height:100dvh;overflow:hidden;background:linear-gradient(180deg,#e2e3e5 0%,#eff0f1 49%,#fafafa 76%,#f6f6f6 100%);user-select:none}
+button,input,select{font:inherit;appearance:none;color:inherit}
+button{cursor:pointer;border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0;transition:background .2s,color .2s,border-color .2s}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid #ae6836;outline-offset:3px}
+button:hover{color:#9b5425}button:active{transform:scale(.98)}[hidden]{display:none!important}
+svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+#stage{position:absolute;inset:0;display:flex;justify-content:center;align-items:center}
+canvas{width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+canvas:active{cursor:grabbing}header,footer{z-index:1;position:absolute;left:var(--margin);right:var(--margin);display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+header{top:max(24px,env(safe-area-inset-top))}footer{bottom:max(32px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto 1fr}
+header>*,footer>*{pointer-events:auto}
+.logo{font:23px/.89 'Times New Roman',serif;letter-spacing:-.8px;text-align:center;width:max-content}.logo span{display:block;font-size:17px;letter-spacing:1.4px;margin-top:3px}
+.icons{display:flex;gap:7px}.icon{border-radius:50%;height:42px;width:42px;position:relative;border:1px solid var(--rule)}
+.icon:hover,.outline:hover{background:#ffffffac;color:var(--ink)}.icon.off svg{opacity:.4}
+h1,h2{margin:0;font:normal clamp(32px,3.4vw,63px)/1.03 'Times New Roman',serif;letter-spacing:-.047em}
+.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.18em;font-weight:500;display:block;color:#6c6057;margin:0 0 8px}
+.actions{display:flex;gap:8px;align-items:center;justify-content:center}.pill{height:48px;padding:0 23px;font-size:14px;border-radius:40px;white-space:nowrap;background:#2d251f;color:#fff}
+.pill:hover{background:#514035;color:#fff}.outline{background:#ffffff4d;color:var(--ink);border:1px solid #63574354}
+#custom{justify-self:end;align-self:center}.controls{position:relative;text-align:center;margin-bottom:4px}
+#progress{position:absolute;width:96%;left:2%;height:16px;bottom:-20px;margin:0;cursor:ew-resize;background:none;touch-action:none}
+#progress::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,#765132 var(--pct,0%),#50412b28 var(--pct,0%));border-radius:1px}
+#progress::-webkit-slider-thumb{appearance:none;background:#68452e;width:8px;height:8px;border-radius:50%;margin-top:-3px}
+#progress::-moz-range-track{height:2px;background:#50412b28}#progress::-moz-range-thumb{background:#68452e;width:8px;height:8px;border:0;border-radius:50%}
+#tip{position:absolute;left:50%;top:34px;transform:translateX(-50%);color:#6c6057;font-size:12px;display:flex;align-items:center;gap:9px;pointer-events:none;white-space:nowrap}
+#tip span{opacity:.5}#tip svg{width:22px;height:22px}
+#tools{position:absolute;right:var(--margin);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:7px}
+#tools button{background:#fff7;border:0;border-radius:26px}#tools button:hover{background:#fff}#tools svg{width:17px}
+aside{position:absolute;z-index:3;right:20px;top:20px;bottom:20px;width:min(350px,calc(100vw - 40px));padding:24px;border-radius:10px;background:var(--paper);overflow:auto;box-shadow:0 8px 48px #38200512;scrollbar-width:thin}
+aside h2{font-size:32px}aside .icon{width:32px;height:32px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.options{padding-top:22px;margin-top:22px;border-top:1px solid var(--rule)}
+.choice{border:1px solid var(--rule);border-radius:5px;height:42px;flex:1;font-size:13px}
+.choice[aria-pressed=true]{border-color:var(--ink);background:#eee9e1}
+.swatches{display:flex;gap:14px;margin:13px 0 21px}.swatches button{width:35px;height:35px;background:var(--fill);border:2px solid var(--paper);box-shadow:0 0 0 1px transparent;border-radius:50%}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 1px var(--ink)}
+#pieces button{display:flex;border-bottom:1px solid var(--rule);width:100%;justify-content:space-between;padding:12px 0}
+#pieces svg{width:16px}
+.small{color:var(--muted);font-size:12px;line-height:1.6}
+#shade{text-align:left;font-size:13px;justify-content:space-between;width:100%;margin:16px 0 0}
+#shade:after{content:"";width:32px;height:19px;border-radius:11px;background:radial-gradient(circle at 10px 50%,white 6px,transparent 7px),#aaa49c}
+#shade[aria-pressed=true]:after{background:radial-gradient(circle at 22px 50%,white 6px,transparent 7px),#473426}
+#quality{border:1px solid var(--rule);border-radius:4px;font-size:12px;background:transparent;padding:8px 10px;cursor:pointer}
+#loading{font:italic 24px Georgia,serif;position:absolute;max-width:80%;text-align:center}
+#poster{position:absolute;width:min(78vw,67vh);mix-blend-mode:multiply;pointer-events:none}
+.showcase header,.showcase footer,.showcase #tools,.showcase #tip{display:none}
+@media(min-width:950px){main.withPanel #tools{right:394px}main.withPanel header,main.withPanel footer{right:400px}main.withPanel #tip{display:none}main.withPanel #stage{right:380px}main.withPanel #custom{visibility:hidden}main.withPanel footer{display:flex}}
+@media(max-width:949px){aside{position:absolute;bottom:0;top:auto;width:100%;max-height:56%;border-radius:17px 17px 0 0;right:0;padding:20px 24px 30px}main.withPanel #stage{bottom:52%}main.withPanel footer,main.withPanel #tools,main.withPanel #tip{visibility:hidden}main.withPanel header{top:10px}#tip{top:85px}.pill{padding:0 16px;font-size:13px}.icons{gap:5px}.icon{height:37px;width:37px}#tools{right:14px}footer{display:flex;gap:9px;bottom:32px}h1{font-size:32px}.eyebrow{font-size:9px}}
+@media(max-width:720px){
+.logo{font-size:18px}.logo span{font-size:14px}.icons .icon{width:35px;height:35px}header{top:19px}
+#tip{top:auto;bottom:137px;font-size:11px}#tools{top:42%;gap:6px;right:9px}
+footer{display:flex;align-items:center;justify-content:space-between;bottom:max(31px,env(safe-area-inset-bottom));flex-wrap:wrap;gap:10px}
+.caption{width:100%;display:flex;align-items:baseline;gap:12px;flex-direction:row-reverse;justify-content:flex-end}
+h1{font-size:31px}.eyebrow{margin:0;font-size:9px;letter-spacing:.12em}.controls{margin:0}#custom{margin-left:auto}
+.pill{height:42px;font-size:12px;padding:0 14px;gap:7px}.pill svg{width:16px}#drawerButton{padding:0 11px}.open #custom svg{display:none}
+}
+@media(max-width:400px){.pill{padding:0 11px}.open #openButton svg{display:none}#custom{padding:0 10px}.actions{gap:4px}footer{gap:7px}}
+@media(max-height:565px){.caption,#tip{display:none}footer{display:flex;bottom:22px}header{top:12px}.pill{height:36px}.logo{font-size:18px}.logo span{font-size:14px}}
+#best{font-size:12px;padding:0 16px;border-radius:22px;border:1px solid #0002;background:#fff9}#best i{width:11px;height:11px;border:1px solid;transform:rotate(45deg)}#best.loading i{animation:spinning .68s linear infinite;border-radius:50%;border:2px solid #0002;border-top-color:#6a381b}#best[aria-pressed=true] i{background:#9b5527;color:#9b5527}aside a{color:inherit}@keyframes spinning{to{transform:rotate(405deg)}}
+@media(max-width:1060px){#tip{top:auto;bottom:116px;background:#fffc;padding:4px 12px;border-radius:26px}.open #tip{display:none}}
+@media(max-width:720px){#best{font-size:11px;gap:5px;padding:0 10px}#best i{width:8px;height:8px}#tip{bottom:139px}.icons{gap:4px}.icons .icon{width:32px;height:32px}}
+@media(max-width:379px){#expand{display:none}.caption .eyebrow{display:none}}
+
+#busy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;background:rgba(249,248,247,.69);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);pointer-events:auto}
+#busy span{font-size:10px;text-transform:uppercase;letter-spacing:.2em;color:#402a20;margin-top:35px}
+#busy b{display:block;perspective:220px}
+#cube{display:block;position:relative;width:38px;height:38px;transform:rotateX(-25deg) rotateY(35deg);transform-style:preserve-3d;animation:turn 2.2s linear infinite}
+#cube i{position:absolute;inset:0;border:1px solid #63351c;background:linear-gradient(145deg,#c79160e8,#9f5f31f7);box-shadow:inset 0 0 0 2px #f5d9bb66}
+#cube i:nth-child(1){transform:translateZ(19px)}#cube i:nth-child(2){transform:rotateY(90deg) translateZ(19px);background:#784426}
+#cube i:nth-child(3){transform:rotateY(180deg) translateZ(19px)}
+#cube i:nth-child(4){transform:rotateY(270deg) translateZ(19px);background:#784426}
+#cube i:nth-child(5){transform:rotateX(90deg) translateZ(19px);background:#e2b487}
+#cube i:nth-child(6){transform:rotateX(-90deg) translateZ(19px)}
+@keyframes turn{0%{transform:rotateX(-24deg) rotateY(35deg)}50%{transform:rotateX(-34deg) rotateY(215deg)}100%{transform:rotateX(-24deg) rotateY(395deg)}}
+button:disabled{opacity:.45;cursor:wait}
+@media(prefers-reduced-motion:reduce){#cube,#best.loading i{animation:none}}
+@media(max-width:949px){aside{padding-bottom:max(24px,env(safe-area-inset-bottom))}aside>.row:first-child{position:sticky;top:-21px;z-index:2;padding:10px 0;background:var(--paper)}aside .options:first-of-type{margin-top:12px}header{top:max(16px,env(safe-area-inset-top))}footer{bottom:max(28px,calc(17px + env(safe-area-inset-bottom)))}}
+@media(max-width:720px){.caption h1{font-size:clamp(24px,7.55vw,31px)}.caption{gap:8px}.caption .eyebrow{font-size:8px}#tip{bottom:max(136px,calc(120px + env(safe-area-inset-bottom)))}.open .pill{padding:0 10px}.open #custom svg{display:none}.open .actions{gap:5px}}
+@media(max-width:360px){:root{--margin:12px}.pill{font-size:11px;padding:0 8px}.pill svg{display:none}.icons .icon{width:30px;height:30px}#best{padding:0 8px}.open .pill{padding:0 8px}}
+@media(max-height:660px){#tip{display:none}}
+</style></head><body>
+<main id="app">
+<div id="stage"><div id="busy" hidden role="status"><b aria-hidden="true"><strong id="cube"><i></i><i></i><i></i><i></i><i></i><i></i></strong></b><span>Rendering best quality</span></div><img id="poster" src="POSTER_DATA" alt="Cognac leather chest with houndstooth panels"><div id="loading" hidden></div></div>
+<header><div class="logo">ELEMENTO<span>EDITION</span></div>
+<div class="icons"><button id="best" aria-pressed="false"><i></i><span id="bestLabel" aria-live="polite">Best quality</span></button><button id="reset" class="icon" aria-label="Reset view" title="Reset view" data-i="reset"></button><button id="play" class="icon" aria-label="Play presentation" title="Play presentation" data-i="play"></button><button id="expand" class="icon" aria-label="Full screen" title="Full screen" data-i="expand"></button></div></header>
+<div id="tip"><i data-i="orbit"></i>Drag to rotate <span>·</span> Scroll to open</div>
+<div id="tools"><button class="icon" id="plus" title="Zoom in" aria-label="Zoom in" data-i="plus"></button><button class="icon" id="minus" title="Zoom out" aria-label="Zoom out" data-i="minus"></button></div>
+<footer>
+<div class="caption"><span class="eyebrow" id="sub">Collector coffee chest</span><h1 id="title">Montlhéry</h1></div>
+<div class="controls"><div class="actions"><button id="openButton" class="pill"><i data-i="box"></i><span id="openText">Open chest</span></button><button id="drawerButton" class="pill outline" hidden>Drawer</button></div><input type="range" id="progress" aria-label="Open chest gradually" min="0" max="1000" value="0"></div>
+<button class="pill outline" id="custom"><i data-i="sliders"></i>Customize</button>
+</footer>
+<aside id="panel" hidden aria-label="Customize and inspect">
+<div class="row"><h2>Customize</h2><button class="icon" id="done" data-i="x" title="Done" aria-label="Done"></button></div>
+<div class="options"><span class="eyebrow">Upper shelf</span><div class="row" style="margin-top:12px"><button class="choice" data-set="Cups" aria-pressed="true">Grey cups</button><button class="choice" data-set="Tea" aria-pressed="false">Pepita</button><button class="choice" data-set="Porsche" aria-pressed="false">Silver 911</button></div></div>
+<div class="options"><div class="row"><span>Leather</span><span id="finishName" class="small">Cognac</span></div><div class="swatches" id="leather"></div>
+<div class="row"><span>Houndstooth</span><span id="clothName" class="small">Ivory</span></div><div class="swatches" id="fabric" style="margin-bottom:0"></div></div>
+<div class="options"><span class="eyebrow">Inspect a piece</span><div id="pieces"></div></div>
+<div class="options"><div class="row"><label for="quality">Detail</label><select id="quality"><option value="-1">Automatic</option><option value="0">C · Light</option><option value="1">B · Balanced</option><option value="2">A · Fine</option></select></div>
+<button id="shade" aria-pressed="false">Contact shading</button>
+<p class="small" id="status" aria-live="polite"></p><p class="small"><a href="https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf" target="_blank" rel="noopener">Carrera 4S</a> by Lionsharp Studios / Karol Miklas. Adapted in silver at miniature scale under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p></div>
+</aside>
+</main><script>APP_BUNDLE</script>CAR_DATA</body></html>

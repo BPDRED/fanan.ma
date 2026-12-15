@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+Source/embedded.json
+Open-3D.html
+Models/
+CAD/
