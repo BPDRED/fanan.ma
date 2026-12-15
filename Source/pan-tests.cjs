@@ -42,3 +42,27 @@ test('cancel and blur release a pending or active hold',()=>{for(let ms of [100,
 test('zoomed background drag rotates, hold pans',()=>{const {s,send,tick,pan}=make(null);s.zoom=s.targetZoom=2;send('down');send('move',1,235);tick(500);assert(s.targetYaw!==0);assert.equal(s.panX,0);send('up');send('down');tick(350);assert(pan());send('move',1,205);assert(s.panX>0)})
 test('desktop mouse drag still rotates',()=>{const {s,send,tick,pan}=make('Cabinet',false);send('down');tick(500);send('move',1,260);assert(!pan());assert(s.targetYaw!==0)})
 test('immediate vertical drawer drag still pulls out',()=>{const {s,send,tick,pan}=make('Drawer');s.t=1;send('down');send('move',1,195,560);tick(500);assert(!pan());send('up');assert.equal(s.dt,1)})
+function intro(reduced=false){
+ const module=s.slice(s.indexOf(' let untouched='),s.indexOf(' function toggleDrawer()'))
+ const state={reduced,t:0,to:0,dt:0,flapGoal:1,playing:0,moving:null,selection:null,yaw:-.52,pitch:.236,document:{addEventListener(){}},redraw(){},smooth:x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}}
+ vm.runInNewContext(module+';this.read=()=>({welcome,lidPeek,drawerPeek})',state)
+ return state
+}
+test('two partial openings then one full opening and one drawer cue',()=>{
+ const m=intro();m.startWelcome()
+ let pulses=0,slides=0,lid=0,drawer=0
+ for(let i=0;i<16*60;i++){
+ const last=m.t
+ m.advanceWelcome(1/60);m.hintDrawer(1/60,last<1&&m.t===1)
+ const a=m.read();if(a.lidPeek>0&&!lid)pulses++;if(a.drawerPeek>0&&!drawer)slides++
+ if(a.drawerPeek>0)assert.equal(m.t,1)
+ lid=a.lidPeek;drawer=a.drawerPeek
+ }
+ assert.deepEqual([pulses,slides,lid,drawer,m.t],[2,1,0,0,1])
+ m.t=m.to=0;m.startWelcome();assert(!m.read().welcome)
+})
+test('interaction cancels previews and reduced motion suppresses autoplay',()=>{
+ const m=intro();m.startWelcome();m.advanceWelcome(2.8);assert(m.read().lidPeek>0)
+ m.interruptWelcome();m.advanceWelcome(15);assert.equal(m.t,0);assert.equal(m.read().lidPeek,0)
+ const r=intro(true);r.startWelcome();r.advanceWelcome(15);assert.equal(r.t,0)
+})

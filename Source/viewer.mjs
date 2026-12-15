@@ -24,6 +24,7 @@ async function start(script){
  pan:'M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3m14-6 3 3-3 3m-10 4 3 3 3-3',back:'M9 5l-6 6 6 6M3 11h12q6 0 6 7',
  reset:'M3 10a9 9 0 1 1 2.4 8 M3 4v6h6',
  play:'M7 4l13 8-13 8z',pause:'M8 5v14m8-14v14',
+ shrink:'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4',
  expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
  orbit:'M6 8c-2 1-4 2.4-4 4.3 0 2.7 4.5 5 10 5s10-2.3 10-5c0-1.8-1.6-3.3-4-4.3M9 14l3.3 3.3L9 20.6M12 3v7',
  plus:'M5 12h14M12 5v14',minus:'M5 12h14',x:'M6 6l12 12M6 18L18 6',
@@ -237,7 +238,7 @@ async function start(script){
  for(const event of ['pointerdown','wheel','touchstart']){
  stage.addEventListener(event,showPending,{capture:true,passive:true})
  }
- for(const control of ['play','reset','openButton','progress','pan','plus','minus','pieces']){
+ for(const control of ['play','reset','pan','plus','minus','pieces']){
  $(control).addEventListener('pointerdown',showPending,{capture:true,passive:true})
  }
  document.addEventListener('keydown',e=>{if(e.target===canvas||e.target===document.body)if(e.key.startsWith('Arrow')||[' ','+','-','='].includes(e.key))showPending()})
@@ -252,7 +253,7 @@ async function start(script){
  updateSize();redraw()
  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{
  if(token!==epoch||!premium||cur?.level!==2)return
- manual=false;qualityReady=true
+ manual=false;qualityReady=true;startWelcome()
  $('busy').hidden=true;$('stage').setAttribute('aria-busy','false')
  $('best').classList.remove('loading');$('best').setAttribute('aria-pressed','true');setCube(true)
  $('status').textContent='A · Studio lighting and supersampling'
@@ -356,7 +357,9 @@ async function start(script){
  const p=cur.parts
  cur.root.position.set(0,0,0)
  for(const [k,v] of Object.entries(basePositions))p[k].position.copy(v)
- pose(p,t,d,smooth((t-.065)/.54)*lid,smooth((t-.48)/.52)*flap)
+ // During a preview only the hinge and tab move. Keep the camera framing fixed.
+ const hinge=Math.max(t,lidPeek)
+ pose(p,hinge,Math.max(d,drawerPeek),smooth((hinge-.065)/.54)*lid,smooth((t-.48)/.52)*flap)
  p.BoxLid.rotation.x=-1.754*smooth(upperOpen)
  for(let k of sets)p[k].visible=k===variant
  if(moving){
@@ -418,8 +421,57 @@ async function start(script){
  }
  return {world,u,shift}
  }
+ // One introduction per visit. Advance on visible frames, never on a background timer.
+ let untouched=!reduced,welcome=false,elapsed=0,lidPeek=0
+ let drawerTime=-1,drawerPeek=0,drawerShown=false
+ function startWelcome(){
+ if(!untouched||welcome||playing||selection||t||to)return
+ welcome=true;elapsed=0;redraw()
+ }
+ function welcomePose(seconds){
+ const ramp=(start,duration)=>smooth((seconds-start)/duration)
+ const hint=start=>ramp(start,.68)-ramp(start+.89,.75)
+ return {
+ yaw:-.52+.99*ramp(.95,5.2)-.57*ramp(6.15,3.75),
+ pitch:.236-.071*ramp(6.15,3.75),
+ peek:.196*(hint(2.1)+hint(4.65)),
+ open:ramp(7.15,3.25)
+ }
+ }
+ function interruptWelcome(){
+ untouched=false
+ if(welcome){
+ welcome=false;targetYaw=yaw;targetPitch=pitch
+ // Complete a committed opening without taking back camera control.
+ if(t>0)to=1
+ }
+ if(drawerTime>=0)drawerTime=-1
+ if(lidPeek||drawerPeek)redraw()
+ }
+ for(const action of ['pointerdown','touchstart','wheel','keydown','click']){
+ document.addEventListener(action,interruptWelcome,{capture:true,passive:true})
+ }
+ function advanceWelcome(delta){
+ if(!welcome){lidPeek=Math.max(0,lidPeek-delta*.66);return}
+ elapsed+=delta
+ const pose=welcomePose(elapsed)
+ targetYaw=pose.yaw;targetPitch=pose.pitch;lidPeek=pose.peek;t=to=pose.open
+ if(t===1){welcome=false;untouched=false}
+ }
+ function hintDrawer(delta,justOpened){
+ if(!drawerShown&&!reduced&&justOpened&&!playing&&!moving&&!selection&&dt===0&&to===1&&flapGoal===1){
+ drawerTime=0;drawerShown=true
+ }
+ if(drawerTime<0){drawerPeek=Math.max(0,drawerPeek-delta*.65);return}
+ drawerTime+=delta
+ drawerPeek=.19*(smooth((drawerTime-.53)/.61)-smooth((drawerTime-1.44)/.73))
+ if(drawerTime>=2.17){drawerTime=-1;drawerPeek=0}
+ }
+ function toggleDrawer(){
+ stop();centerView();flapGoal=1;dt=dt>.5?0:1;targetPitch=dt?.592:.165;targetYaw=dt?-.21:-.1;ui();redraw()
+ }
  function home(name){targetYaw=name==='Porsche'?-.74:name?-.6:t>.2?-.15:-.52;targetPitch=name==='Drawer'||name==='Coffee'?.58:name?.255:t>.2?.147:.236;targetZoom=1;vu=vv=0;redraw()}
- function stop(){playing=0;$('play').innerHTML=ico('play');$('play').setAttribute('aria-label','Play presentation');$('play').title='Play presentation'}
+ function stop(){interruptWelcome();playing=0;$('play').innerHTML=ico('play');$('play').setAttribute('aria-label','Play presentation');$('play').title='Play presentation'}
  function opening(value,center=true){
  if(!cur){deferredAction=()=>opening(value,center);return}
  lidGoal=flapGoal=1;centerView()
@@ -435,10 +487,6 @@ async function start(script){
  $('title').textContent=inspect?labels[selection]:'Montlhéry'
  $('sub').textContent=inspect?'Individual view':'Collector coffee chest'
  app.classList.toggle('inspect',inspect)
- $('upper').hidden=inspect||t<.98||variant!=='Cups'
- $('openText').textContent=to>.5?'Close chest':'Open chest'
- $('progress').hidden=inspect;$('drawerButton').hidden=inspect||t<.98
- $('drawerButton').textContent=dt?'Shut drawer':'Drawer'
  app.classList.toggle('open',t>.98&&!inspect)
  $('tip').innerHTML=ico('orbit')+(matchMedia('(pointer:coarse)').matches||innerWidth<721?'Drag to rotate &nbsp; · &nbsp; Hold to pan &nbsp; · &nbsp; Pinch to zoom':'Drag to rotate &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Pinch to zoom')
  $('tip').style.visibility=playing?'hidden':''
@@ -466,14 +514,34 @@ async function start(script){
  $('shade').onclick=()=>{shadows=!shadows;$('shade').setAttribute('aria-pressed',shadows)
  foot.visible=shadows;redraw()}
  $('reset').onclick=()=>{stop();centerView();if(selection){home(selection);return}opening(0);home(null);targetYaw=-.52;targetPitch=.236}
- $('upper').onclick=()=>{if(!selection)isolate('Box')}
- $('openButton').onclick=()=>{if(!cur){deferredAction=()=>opening(1);return}if(moving)return;if(selection)isolate(null);else opening(to>.5?0:1)}
- $('drawerButton').onclick=()=>{stop();centerView();flapGoal=1;dt=1-dt;targetPitch=dt?.592:.165;targetYaw=dt?-.21:-.1;targetZoom=1;ui();redraw()}
- $('progress').oninput=e=>{stop();if(moving)return;centerView();lidGoal=flapGoal=1;t=to=Number(e.target.value)/1000;dt=d=0;targetPitch=.236-.078*t;targetYaw=-.52+.45*t;ui();redraw()}
  $('play').onclick=()=>{if(!cur){deferredAction=()=>$('play').click();return}if(moving)return;centerView();lidGoal=flapGoal=1;if(playing){stop();ui();return}if(selection){resetPending=true;isolate(null);return}
  if(t>.001||moving){opening(0);return}
  t=to=d=dt=0;vu=vv=0;playing=performance.now();$('play').innerHTML=ico('pause');$('play').setAttribute('aria-label','Pause presentation');$('play').title='Pause presentation';ui();redraw()}
- $('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(app.requestFullscreen)await app.requestFullscreen();else throw 0}catch{app.classList.toggle('showcase');if(app.classList.contains('showcase')){let restore=document.createElement('button');restore.className='icon';restore.innerHTML=ico('x');restore.style.cssText='position:absolute;top:12px;right:12px';app.append(restore);restore.onclick=()=>{restore.remove();app.classList.remove('showcase')}}}}
+ // Keep one exit control even on phones that cannot fullscreen an HTML element.
+ function syncFullscreen(){
+ const fullscreen=document.fullscreenElement===app||document.webkitFullscreenElement===app
+ const active=fullscreen||app.classList.contains('showcase')
+ const label=active?'Exit full screen':'Full screen'
+ $('expand').innerHTML=ico(active?'shrink':'expand')
+ $('expand').setAttribute('aria-label',label);$('expand').title=label
+ requestAnimationFrame(updateSize)
+ }
+ function exitShowcase(){app.classList.remove('showcase');syncFullscreen()}
+ document.addEventListener('fullscreenchange',syncFullscreen)
+ document.addEventListener('webkitfullscreenchange',syncFullscreen)
+ $('expand').onclick=async()=>{
+ if(app.classList.contains('showcase')){exitShowcase();return}
+ const exit=document.exitFullscreen||document.webkitExitFullscreen
+ if(document.fullscreenElement||document.webkitFullscreenElement){
+ try{await exit.call(document)}finally{syncFullscreen()}return
+ }
+ const enter=app.requestFullscreen||app.webkitRequestFullscreen
+ try{
+ if(!enter)throw new Error('Element fullscreen unavailable')
+ await enter.call(app)
+ }catch{app.classList.add('showcase')}
+ syncFullscreen()
+ }
  const changeZoom=(s,x,y)=>{
  stop()
  const z=clamp(targetZoom*s,.64,5),ratio=z/targetZoom
@@ -610,13 +678,13 @@ async function start(script){
  if(selection==='Box'&&(k==='Box'||k==='BoxLid'))toggleBox()
  else if(selection==='Drawer'){if(smallItem(k))isolate(k)}
  else if(!selection){
- if(k==='Drawer'&&t>.98)$('drawerButton').click()
+ if(k==='Drawer'&&t>.98)toggleDrawer()
  else if(k==='Coffee'&&d>.4)isolate(k)
  else if(t>.93&&(k==='Box'||k==='BoxLid'))isolate('Box')
  else if(t>.93&&labels[k]&&k!=='Coffee')isolate(k)
  else if(t>.98&&(k==='Lid'||k==='Tab')){lidGoal=lidGoal>.5?.04:1;redraw()}
  else if(t>.98&&k==='Front'&&d===0){flapGoal=flapGoal>.5?0:1;redraw()}
- else if(k)opening(to>.5?0:1)
+ else if(k)opening(t>.98?0:1)
  }}
  from=null}
  canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=e=>{if(pointers.has(e.pointerId))end(e)}
@@ -632,9 +700,9 @@ async function start(script){
  targetYaw=-.52+.42*to;targetPitch=.236-.071*to
  }
  document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){if(!$('panel').hidden)showPanel(false);else if(selection)isolate(null);else opening(0);return}
+ if(e.key==='Escape'){if(app.classList.contains('showcase')){exitShowcase();return}if(!$('panel').hidden)showPanel(false);else if(selection)isolate(null);else opening(0);return}
  if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return
- if(e.key===' '){e.preventDefault();$('openButton').click()}
+ if(e.key===' '){e.preventDefault();if(selection)isolate(null);else opening(t>.98?0:1)}
  else if(e.key==='+'||e.key==='=')changeZoom(1.19)
  else if(e.key==='-')changeZoom(1/1.19)
  else if(e.key.startsWith('Arrow')){stop();e.preventDefault();targetYaw+=e.key==='ArrowLeft'?-.22:e.key==='ArrowRight'?.22:0;targetPitch=clamp(targetPitch+(e.key==='ArrowUp'?.14:e.key==='ArrowDown'?-.14:0),.04,1.4);redraw()}
@@ -646,9 +714,9 @@ async function start(script){
  dock.onclick=()=>{if(!returning)isolate(null)}
  function centerView(){panX=panY=vu=vv=0;targetZoom=1;if(panMode)$('pan').click()}
  function toggleBox(){upperGoal=upperGoal>.5?0:1;redraw()}
- // Leave clearance for the bottom controls, including the edge of the lowered flap.
+ // Reserve room for the title and gesture hint below the lowered flap.
  function openFrame(w,h){
- const margin=w<721?167:128
+ const margin=w<721?113:92
  const usable=Math.max(.49,Math.min(w<721?.68:.75,(h-margin-65)/h))
  return {fit:usable,offset:w<721?.046:Math.min(.045,31/h)}
  }
@@ -684,7 +752,8 @@ async function start(script){
  function render(now){
  frame=0;if(!cur||!alive)return
  let delta=Math.min(.048,(now-last)/1000||.017);last=now
- let openBefore=t>.98
+ let openBefore=t>.98,wasClosed=t<1
+ advanceWelcome(delta)
  if(playing){
  let s=(now-playing)/1000
  targetYaw=-.64+.62*smooth(s/3)-.14*smooth((s-5)/3)
@@ -698,10 +767,11 @@ async function start(script){
  lid=move(lid,lidGoal,reduced?1:delta*1.82);flap=move(flap,flapGoal,reduced?1:delta*1.85)
  upperOpen=move(upperOpen,upperGoal,reduced?1:delta*1.38)
  if(!playing){if((t===1&&flap===1)||dt===0)d=move(d,dt,reduced?1:delta*1.63);if(d===0||to>=t)t=move(t,to,reduced?1:delta*.49)}
+ hintDrawer(delta,wasClosed&&t===1)
  if(openBefore!==(t>.98))ui()
  if(Math.abs(targetYaw-yaw)>PI)yaw+=Math.round((targetYaw-yaw)/(2*PI))*2*PI; yaw+=(targetYaw-yaw)*a;pitch+=(targetPitch-pitch)*a;zoom+=(targetZoom-zoom)*a
  const {world,u,shift}=advance(delta)
-  $('progress').value=Math.round(1000*t);$('progress').style.setProperty('--pct',100*t+'%')
+
  let w=stage.clientWidth,h=stage.clientHeight,narrow=w<721,side=app.classList.contains('withPanel')&&innerWidth<950
  let l=smooth((t-.065)/.54),f=smooth((t-.48)/.52)
  let z=f*6+8*d,cy=22+17.4*l-1.2*f-3.4*d
@@ -740,14 +810,14 @@ async function start(script){
  app.classList.toggle('zooming',Math.abs(targetZoom-1)>.035)
  const phase=selection&&amount>=.31?.001+.999*smooth((amount-.31)/.58):0
  dockPose(w,h,phase)
- let stamp=[t,d,upperOpen,lid,flap,selection,amount,swap,variant,cur.level].join(':')
+ let stamp=[t,d,lidPeek,drawerPeek,upperOpen,lid,flap,selection,amount,swap,variant,cur.level].join(':')
  if(stamp!==render.stamp){renderer.shadowMap.needsUpdate=true;render.stamp=stamp}
  renderer.render(scene,camera)
  $('poster').hidden=true;app.classList.add('ready')
  dirty=false
- if(upperOpen!==upperGoal||lid!==lidGoal||flap!==flapGoal||playing||moving||returning||selection&&amount<1||t!==to||d!==dt||Math.abs(targetZoom-zoom)+Math.abs(targetPitch-pitch)+Math.abs(targetYaw-yaw)>.0004||Math.abs(vu)+Math.abs(vv)>.001&&!pointers.size)redraw()
+ if(welcome||lidPeek>0||drawerTime>=0||drawerPeek>0||upperOpen!==upperGoal||lid!==lidGoal||flap!==flapGoal||playing||moving||returning||selection&&amount<1||t!==to||d!==dt||Math.abs(targetZoom-zoom)+Math.abs(targetPitch-pitch)+Math.abs(targetYaw-yaw)>.0004||Math.abs(vu)+Math.abs(vv)>.001&&!pointers.size)redraw()
  }
- document.addEventListener('visibilitychange',()=>{alive=!document.hidden;if(alive)redraw()})
+ document.addEventListener('visibilitychange',()=>{alive=!document.hidden;if(alive){last=performance.now();redraw()}})
  canvas.onwebglcontextrestored=()=>location.reload()
  items();ui()
 }
