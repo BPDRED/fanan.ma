@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "test": "node pan-tests.cjs",
     "build": "node build.mjs",
     "cad": "node cad.cjs",
     "models": "node export.mjs"

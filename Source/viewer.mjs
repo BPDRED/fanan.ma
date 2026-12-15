@@ -440,7 +440,7 @@ async function start(script){
  $('progress').hidden=inspect;$('drawerButton').hidden=inspect||t<.98
  $('drawerButton').textContent=dt?'Shut drawer':'Drawer'
  app.classList.toggle('open',t>.98&&!inspect)
- $('tip').innerHTML=ico('orbit')+(matchMedia('(pointer:coarse)').matches||innerWidth<721?'Drag to rotate &nbsp; · &nbsp; Pinch to zoom &nbsp; · &nbsp; Two fingers to pan':'Drag to rotate &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Pinch to zoom')
+ $('tip').innerHTML=ico('orbit')+(matchMedia('(pointer:coarse)').matches||innerWidth<721?'Drag to rotate &nbsp; · &nbsp; Hold to pan &nbsp; · &nbsp; Pinch to zoom':'Drag to rotate &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Pinch to zoom')
  $('tip').style.visibility=playing?'hidden':''
  }
  function items(){
@@ -492,6 +492,32 @@ async function start(script){
  while(o){if(!o.visible)visible=false;if(o.name==='Stock')tag='Pods';if(!tag&&(labels[o.name]||['Lid','Front','Tab','Cabinet','BoxLid'].includes(o.name)))tag=o.name;o=o.parent}
  if(visible&&tag)return tag}}
  let pointers=new Map(),from=null,gesture=null,panMode=false
+ const holdDelay=320,touchSlop=9
+ let holdTimer=null,heldPan=false,pinching=false
+ function cancelHold(){
+ clearTimeout(holdTimer);holdTimer=null
+ }
+ function setHeldPan(active){
+ cancelHold()
+ heldPan=active
+ $('panCue').hidden=!active
+ if(active){
+ // Claim this contact until release, including over movable parts.
+ from=null;pinching=false;vu=vv=0
+ targetYaw=yaw;targetPitch=pitch
+ gesture=metrics()
+ }
+ }
+ function armHold(){
+ cancelHold()
+ for(const p of pointers.values()){p.startX=p.x;p.startY=p.y}
+ holdTimer=setTimeout(()=>setHeldPan(true),holdDelay)
+ }
+ function cancelContacts(){
+ pointers.clear();setHeldPan(false);from=gesture=null;pinching=false;vu=vv=0
+ }
+ window.addEventListener('blur',cancelContacts)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelContacts()})
  function metrics(){
  const pts=Array.from(pointers.values()),x=pts.reduce((a,p)=>a+p.x,0)/pts.length,y=pts.reduce((a,p)=>a+p.y,0)/pts.length
  return {x,y,r:Math.max(8,Math.hypot(...pts.map(p=>Math.hypot(p.x-x,p.y-y))))}
@@ -507,24 +533,43 @@ async function start(script){
  canvas.onpointerdown=e=>{
  if(!cur||returning||moving||selection&&amount<1)return
  if(!$('panel').hidden&&innerWidth<950){showPanel(false);return}
- stop();ui();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ const touch=e.pointerType==='touch'||e.pointerType==='pen'||innerWidth<721
+ stop();ui();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,touch})
  vu=vv=0
- if(pointers.size>1){gesture=metrics();from=null;return}
+ if(pointers.size>1){
+ cancelHold();gesture=metrics();from=null;pinching=false
+ if(pointers.size>=3)setHeldPan(true)
+ else if(!heldPan)armHold()
+ return
+ }
+ pinching=false
+ const immediatePan=panMode||e.button!==0||e.shiftKey
+ if(touch&&!immediatePan)armHold()
  const tag=hit(e)
- from={x:e.clientX,y:e.clientY,tag,moved:false,d,top:upperOpen,l:lid,f:flap,pan:panMode||e.button!==0||e.shiftKey||(!tag&&zoom>1.03)}
+ from={x:e.clientX,y:e.clientY,tag,moved:false,d,top:upperOpen,l:lid,f:flap,pan:immediatePan||(!touch&&!tag&&zoom>1.03)}
  }
  canvas.onpointermove=e=>{
  let p=pointers.get(e.pointerId);if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
- if(pointers.size>1&&gesture){
+ if(heldPan){
  const g=metrics()
- if(pointers.size===2)changeZoom(g.r/gesture.r,gesture.x,gesture.y)
  panBy(g.x-gesture.x,g.y-gesture.y);gesture=g;return
+ }
+ if(holdTimer!==null&&Math.hypot(p.x-p.startX,p.y-p.startY)>=touchSlop)cancelHold()
+ if(pointers.size>1&&gesture){
+ // A pinch keeps its initial midpoint. Translating both fingers without
+ // holding should never shift the model or alternately zoom in and out.
+ const g=metrics()
+ if(!pinching&&Math.abs(g.r-gesture.r)<5)return
+ pinching=true;cancelHold()
+ changeZoom(g.r/gesture.r,gesture.x,gesture.y)
+ gesture.r=g.r;return
  }
  if(!from)return
  let tx=e.clientX-from.x,ty=e.clientY-from.y
- if(!from.moved&&Math.hypot(tx,ty)<4)return
+ if(!from.moved&&Math.hypot(tx,ty)<(p.touch&&!from.pan?touchSlop:4))return
  if(!from.moved){
+ cancelHold()
  from.moved=true;const vertical=Math.abs(ty)>Math.abs(tx)*1.08
  if(!from.pan&&vertical){
  if(selection==='Box'&&from.tag==='BoxLid')from.pull='box'
@@ -544,8 +589,16 @@ async function start(script){
  redraw();return}
  vu=-dx*.007;vv=dy*.006;targetYaw+=vu;targetPitch=clamp(targetPitch+vv,selection?-1.29:.035,1.42);redraw()}
  function end(e){
- pointers.delete(e.pointerId)
- if(pointers.size>1){gesture=metrics();return}
+ if(!pointers.delete(e.pointerId))return
+ cancelHold()
+ if(e.type!=='pointerup'){cancelContacts();return}
+ if(pointers.size){
+ // Rebase when a finger lifts so the view does not jump or register a tap.
+ gesture=metrics();from=null;pinching=false
+ if(!heldPan)armHold()
+ return
+ }
+ setHeldPan(false);pinching=false
  gesture=null
  if(!from)return
  if(from.pull){

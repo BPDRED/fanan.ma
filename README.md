@@ -2,7 +2,7 @@
 
 [Open the interactive 3D viewer](https://bpdred.github.io/montlhery-studio/)
 
-Drag to orbit and pinch to zoom. Pan with two or three fingers, Shift-drag, right-drag or the desktop pan tool. Use the slider to open the chest, then drag the top lid or drop front vertically. Upper box brings out the hinged box. Drag its lid or tap to toggle. The fixed corner chest returns to the set. Select a piece directly or choose one in Customize. The drawer contains 20 fitted capsule positions and two sleeves. Selecting a capsule presents a black and gold pair. The shelf can display grey espresso cups, Pepita porcelain or a silver 911.
+Drag to orbit and pinch to zoom. Hold one finger still until Pan appears, then slide it to move the view. Two fingers can also hold to pan. On desktop, use Shift-drag, right-drag or the pan tool. Use the slider to open the chest, then drag the top lid or drop front vertically. Upper box brings out the hinged box. Drag its lid or tap to toggle. The fixed corner chest returns to the set. Select a piece directly or choose one in Customize. The drawer contains 20 fitted capsule positions and two sleeves. Selecting a capsule presents a black and gold pair. The shelf can display grey espresso cups, Pepita porcelain or a silver 911.
 
 The page uses WebGL 2. Textures and lighting are embedded. A separate compressed vehicle file loads in the background. The viewer keeps a still from the studio camera on screen until the fully textured model is ready. The grey cube changes to the active leather colour when ready. Trying to move the model before then shows a rotating cube over the still. Lower detail settings remain available in Customize.
 
