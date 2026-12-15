@@ -85,7 +85,11 @@ button:disabled{opacity:.45;cursor:wait}
 @media(max-width:720px){.caption h1{font-size:clamp(24px,7.55vw,31px)}.caption{gap:8px}.caption .eyebrow{font-size:8px}#tip{bottom:max(136px,calc(120px + env(safe-area-inset-bottom)))}.open .pill{padding:0 10px}.open #custom svg{display:none}.open .actions{gap:5px}}
 @media(max-width:360px){:root{--margin:12px}.pill{font-size:11px;padding:0 8px}.pill svg{display:none}.icons .icon{width:30px;height:30px}#best{padding:0 8px}.open .pill{padding:0 8px}}
 @media(max-height:660px){#tip{display:none}}
-</style></head><body>
+@media(min-width:840px) and (max-width:1060px) and (min-height:661px){#tip{top:31px;bottom:auto;background:none;left:41%}}
+@media(min-width:721px) and (max-width:839px){#tip{display:none}}
+@media(max-width:720px) and (min-aspect-ratio:3/5){#tip{display:none}}
+@media(min-width:950px) and (max-width:1120px){main.withPanel .caption{display:none}}
+@media(max-width:339px){.open #drawerButton{padding:0 6px}.open #openButton{padding:0 7px}.open #custom{padding:0 8px}}</style></head><body>
 <main id="app">
 <div id="stage"><div id="busy" hidden role="status"><b aria-hidden="true"><strong id="cube"><i></i><i></i><i></i><i></i><i></i><i></i></strong></b><span>Rendering best quality</span></div><img id="poster" src="POSTER_DATA" alt="Cognac leather chest with houndstooth panels"><div id="loading" hidden></div></div>
 <header><div class="logo">ELEMENTO<span>EDITION</span></div>
