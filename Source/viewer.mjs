@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Clasp} from './clasp.mjs'
 import {make,pose,smooth,finish,arrangePods,leathers} from './chest.mjs'
 import maps from './embedded.json'
 function buildGeometry(level,binary){
@@ -353,6 +354,7 @@ async function start(script){
  opening(1)
  if(name!==variant){swap=0;moving=name;items()}
  }
+ const clasp=new Clasp()
  function advance(delta){
  const p=cur.parts
  cur.root.position.set(0,0,0)
@@ -360,6 +362,7 @@ async function start(script){
  // During a preview only the hinge and tab move. Keep the camera framing fixed.
  const hinge=Math.max(t,lidPeek)
  pose(p,hinge,Math.max(d,drawerPeek),smooth((hinge-.065)/.54)*lid,smooth((t-.48)/.52)*flap)
+ clasp.step(p,delta,reduced)
  p.BoxLid.rotation.x=-1.754*smooth(upperOpen)
  for(let k of sets)p[k].visible=k===variant
  if(moving){
@@ -558,7 +561,18 @@ async function start(script){
  ray.layers.enableAll();let hits=ray.intersectObject(cur.root,true)
  for(let h of hits){let o=h.object,tag=null,visible=true
  while(o){if(!o.visible)visible=false;if(o.name==='Stock')tag='Pods';if(!tag&&(labels[o.name]||['Lid','Front','Tab','Cabinet','BoxLid'].includes(o.name)))tag=o.name;o=o.parent}
- if(visible&&tag)return tag}}
+ if(visible&&tag){
+ // The clasp can be narrower than a fingertip in the full-chest view.
+ // Extend its hit area over the adjacent leather only when facing the user.
+ if(e.pointerType==='touch'&&!selection&&(tag==='Lid'||tag==='Front')){
+ const tab=cur.parts.Tab
+ const pin=tab.localToWorld(new V(0,-7.5,0))
+ if(h.distance+1>=pin.distanceTo(camera.position)){
+ pin.project(camera)
+ if(Math.hypot((pointer.x-pin.x)*rect.width/2,(pointer.y-pin.y)*rect.height/2)<17)return 'Tab'
+ }}
+ return tag
+ }}}
  let pointers=new Map(),from=null,gesture=null,panMode=false
  const holdDelay=320,touchSlop=9
  let holdTimer=null,heldPan=false,pinching=false
@@ -581,7 +595,9 @@ async function start(script){
  for(const p of pointers.values()){p.startX=p.x;p.startY=p.y}
  holdTimer=setTimeout(()=>setHeldPan(true),holdDelay)
  }
+ function releaseClasp(){if(from?.pull==='clasp'){clasp.release();redraw()}}
  function cancelContacts(){
+ releaseClasp()
  pointers.clear();setHeldPan(false);from=gesture=null;pinching=false;vu=vv=0
  }
  window.addEventListener('blur',cancelContacts)
@@ -605,7 +621,7 @@ async function start(script){
  stop();ui();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,touch})
  vu=vv=0
  if(pointers.size>1){
- cancelHold();gesture=metrics();from=null;pinching=false
+ releaseClasp();cancelHold();gesture=metrics();from=null;pinching=false
  if(pointers.size>=3)setHeldPan(true)
  else if(!heldPan)armHold()
  return
@@ -639,22 +655,25 @@ async function start(script){
  if(!from.moved){
  cancelHold()
  from.moved=true;const vertical=Math.abs(ty)>Math.abs(tx)*1.08
- if(!from.pan&&vertical){
+ if(!from.pan&&!selection&&from.tag==='Tab')from.pull='clasp'
+ else if(!from.pan&&vertical){
  if(selection==='Box'&&from.tag==='BoxLid')from.pull='box'
  else if(!selection&&t>.98){
- if(from.tag==='Drawer')from.pull='drawer'
- if(from.tag==='Front'&&d<.01)from.pull='front'
- if(from.tag==='Lid'||from.tag==='Tab')from.pull='lid'
+ if(from.tag==='Drawer'){flapGoal=1;from.pull='drawer'}
+ if(from.tag==='Front'&&!d&&!dt&&!drawerPeek)from.pull='front'
+ if(from.tag==='Lid')from.pull='lid'
  }
  }}
  if(from.pan){panBy(dx,dy);return}
  if(from.pull){
  const travel=ty/Math.min(stage.clientHeight*.28,185)
- if(from.pull==='drawer'){d=dt=clamp(from.d+travel,0,1)}
+ if(from.pull==='clasp')clasp.grab(tx,ty,Math.cos(yaw)<0?-1:1)
+ if(from.pull==='drawer'){dt=clamp(from.d+travel,0,1);if(flap===1&&t===1)d=dt}
  if(from.pull==='box')upperOpen=upperGoal=clamp(from.top-travel,0,1)
  if(from.pull==='front')flap=flapGoal=clamp(from.f+travel,0,1)
  if(from.pull==='lid')lid=lidGoal=clamp(from.l-travel,.04,1)
  redraw();return}
+ if(!selection&&!reduced&&t>.98)clasp.lateral=clamp(clasp.lateral-dx*.046,-2.6,2.6)
  vu=-dx*.007;vv=dy*.006;targetYaw+=vu;targetPitch=clamp(targetPitch+vv,selection?-1.29:.035,1.42);redraw()}
  function end(e){
  if(!pointers.delete(e.pointerId))return
@@ -670,7 +689,8 @@ async function start(script){
  gesture=null
  if(!from)return
  if(from.pull){
- if(from.pull==='drawer')dt=d>.45?1:0
+ releaseClasp()
+ if(from.pull==='drawer')dt=dt>.45?1:0
  if(from.pull==='box')upperGoal=upperOpen>.5?1:0
  ui();redraw()
  }else if(!from.moved&&e.type==='pointerup'&&e.button===0){
@@ -682,8 +702,9 @@ async function start(script){
  else if(k==='Coffee'&&d>.4)isolate(k)
  else if(t>.93&&(k==='Box'||k==='BoxLid'))isolate('Box')
  else if(t>.93&&labels[k]&&k!=='Coffee')isolate(k)
- else if(t>.98&&(k==='Lid'||k==='Tab')){lidGoal=lidGoal>.5?.04:1;redraw()}
- else if(t>.98&&k==='Front'&&d===0){flapGoal=flapGoal>.5?0:1;redraw()}
+ else if(k==='Tab'){clasp.flick();redraw()}
+ else if(t>.98&&k==='Lid'){lidGoal=lidGoal>.5?.04:1;redraw()}
+ else if(t>.98&&k==='Front'){if(!d&&!dt){flapGoal=flapGoal>.5?0:1;redraw()}}
  else if(k)opening(t>.98?0:1)
  }}
  from=null}
@@ -764,7 +785,7 @@ async function start(script){
  let a=reduced?1:1-Math.exp(-delta*12)
  if(!pointers.size&&Math.abs(vu)+Math.abs(vv)>.001&&!playing){vu*=.79;vv*=.76;targetYaw+=vu;targetPitch=clamp(targetPitch+vv,selection?-1.29:.035,1.42)}
  function move(v,goal,step){return v+clamp(goal-v,-step,step)}
- lid=move(lid,lidGoal,reduced?1:delta*1.82);flap=move(flap,flapGoal,reduced?1:delta*1.85)
+ lid=move(lid,lidGoal,reduced?1:delta*1.82);flap=move(flap,(d||drawerPeek)?1:flapGoal,reduced?1:delta*1.85)
  upperOpen=move(upperOpen,upperGoal,reduced?1:delta*1.38)
  if(!playing){if((t===1&&flap===1)||dt===0)d=move(d,dt,reduced?1:delta*1.63);if(d===0||to>=t)t=move(t,to,reduced?1:delta*.49)}
  hintDrawer(delta,wasClosed&&t===1)
@@ -810,12 +831,12 @@ async function start(script){
  app.classList.toggle('zooming',Math.abs(targetZoom-1)>.035)
  const phase=selection&&amount>=.31?.001+.999*smooth((amount-.31)/.58):0
  dockPose(w,h,phase)
- let stamp=[t,d,lidPeek,drawerPeek,upperOpen,lid,flap,selection,amount,swap,variant,cur.level].join(':')
+ let stamp=[clasp.angle,clasp.swing,t,d,lidPeek,drawerPeek,upperOpen,lid,flap,selection,amount,swap,variant,cur.level].join(':')
  if(stamp!==render.stamp){renderer.shadowMap.needsUpdate=true;render.stamp=stamp}
  renderer.render(scene,camera)
  $('poster').hidden=true;app.classList.add('ready')
  dirty=false
- if(welcome||lidPeek>0||drawerTime>=0||drawerPeek>0||upperOpen!==upperGoal||lid!==lidGoal||flap!==flapGoal||playing||moving||returning||selection&&amount<1||t!==to||d!==dt||Math.abs(targetZoom-zoom)+Math.abs(targetPitch-pitch)+Math.abs(targetYaw-yaw)>.0004||Math.abs(vu)+Math.abs(vv)>.001&&!pointers.size)redraw()
+ if(clasp.active||welcome||lidPeek>0||drawerTime>=0||drawerPeek>0||upperOpen!==upperGoal||lid!==lidGoal||flap!==flapGoal||playing||moving||returning||selection&&amount<1||t!==to||d!==dt||Math.abs(targetZoom-zoom)+Math.abs(targetPitch-pitch)+Math.abs(targetYaw-yaw)>.0004||Math.abs(vu)+Math.abs(vv)>.001&&!pointers.size)redraw()
  }
  document.addEventListener('visibilitychange',()=>{alive=!document.hidden;if(alive){last=performance.now();redraw()}})
  canvas.onwebglcontextrestored=()=>location.reload()

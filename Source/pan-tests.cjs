@@ -10,7 +10,7 @@ function make(tag='Cabinet',touch=true){
  stage:{clientWidth:390,clientHeight:844},$:k=>targets[k]??={hidden:true,setAttribute(){},click(){taps.push(k)}},
  vu:0,vv:0,yaw:0,targetYaw:0,pitch:.2,targetPitch:.2,zoom:1,targetZoom:1,panX:0,panY:0,
  innerWidth:touch?390:1200,cur:true,selection:null,returning:false,moving:false,amount:0,
- d:0,t:0,to:0,dt:0,lid:1,lidGoal:1,flap:1,flapGoal:1,upperOpen:0,upperGoal:0,labels:{},stop(){},ui(){},redraw(){},
+ reduced:false,clasp:{lateral:0,grab(x,y){this.drag=[x,y]},release(){this.dropped=true},flick(){this.tapped=true}},drawerPeek:0,d:0,t:0,to:0,dt:0,lid:1,lidGoal:1,flap:1,flapGoal:1,upperOpen:0,upperGoal:0,labels:{},stop(){},ui(){},redraw(){},
  hit:()=>tag,opening:()=>taps.push(tag),toggleBox:()=>taps.push('Box'),clamp:(v,a,b)=>Math.min(b,Math.max(a,v))
  }
  vm.runInNewContext(pieces,state)
@@ -65,4 +65,24 @@ test('interaction cancels previews and reduced motion suppresses autoplay',()=>{
  const m=intro();m.startWelcome();m.advanceWelcome(2.8);assert(m.read().lidPeek>0)
  m.interruptWelcome();m.advanceWelcome(15);assert.equal(m.t,0);assert.equal(m.read().lidPeek,0)
  const r=intro(true);r.startWelcome();r.advanceWelcome(15);assert.equal(r.t,0)
+})
+
+test('a tap or drag on the clasp leaves the lid alone',()=>{
+ for(const open of [0,1]){
+ const {s,send,taps}=make('Tab');s.t=open
+ send('down');send('up');assert(s.clasp.tapped)
+ send('down');send('move',1,224,481);assert.deepEqual(s.clasp.drag,[29,59])
+ send('up');assert(s.clasp.dropped);assert.equal(s.lidGoal,1)
+ assert.equal(s.targetYaw,0);assert(!taps.length)
+ }
+})
+test('a stationary hold on the clasp still pans',()=>{
+ const {s,send,tick}=make('Tab');s.t=1
+ send('down');tick(350);send('move',1,200,500);send('up')
+ assert(s.panY>0);assert(!s.clasp.drag&&!s.clasp.tapped)
+})
+test('the front stays down while the drawer is in use',()=>{
+ const {s,send}=make('Front');s.t=1;s.d=.26;s.dt=1
+ send('down');send('move',1,195,313);send('up')
+ assert.equal(s.flap,1);assert.equal(s.flapGoal,1)
 })

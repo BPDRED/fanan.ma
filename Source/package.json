@@ -1,9 +1,10 @@
 {
-  "name": "montlhery-studio",
+  "name": "fanan.ma",
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node pan-tests.cjs",
+    "test": "node pan-tests.cjs && node motion-tests.mjs",
+    "brand": "node brand.mjs",
     "build": "node build.mjs",
     "cad": "node cad.cjs",
     "models": "node export.mjs"

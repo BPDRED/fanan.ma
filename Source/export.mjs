@@ -1,4 +1,5 @@
 import {Document,NodeIO} from '@gltf-transform/core'
+import {Clasp} from './clasp.mjs'
 import {make,pose} from './chest.mjs'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {readFileSync,readdirSync,writeFileSync,mkdirSync} from 'node:fs'
@@ -50,9 +51,9 @@ async function save(kind){
  add(root,scene)
  const action=doc.createAnimation('Open chest and drawer')
  let times=Float32Array.from({length:121},(_,i)=>i/30),input=acc('SCALAR',times)
- for(let part of ['Lid','Front','Tab',...Array.from({length:14},(_,i)=>['StayL'+i,'StayR'+i]).flat(),'Drawer'])for(let prop of part==='Drawer'?['translation']:part==='Tab'?['rotation','scale','translation']:part.startsWith('Stay')?['rotation','scale','translation']:['rotation']){
- let data=[]
- for(let t of times){pose(parts,Math.min(t/2.8,1),Math.min(1,Math.max(0,(t-3)/1)));data.push(...parts[part][{rotation:'quaternion',translation:'position',scale:'scale'}[prop]].toArray())}
+ for(let part of ['Lid','Front','Tab',...Array.from({length:14},(_,i)=>['StayL'+i,'StayR'+i]).flat(),'Drawer'])for(let prop of part==='Drawer'?['translation']:part.startsWith('Stay')?['rotation','scale','translation']:['rotation']){
+ let data=[],clasp=new Clasp()
+ for(let t of times){pose(parts,Math.min(t/2.8,1),Math.min(1,Math.max(0,(t-3)/1)));if(part==='Tab')clasp.step(parts,1/30);data.push(...parts[part][{rotation:'quaternion',translation:'position',scale:'scale'}[prop]].toArray())}
  let sampler=doc.createAnimationSampler().setInput(input).setOutput(acc(prop==='rotation'?'VEC4':'VEC3',new Float32Array(data))).setInterpolation('LINEAR')
  action.addSampler(sampler).addChannel(doc.createAnimationChannel().setSampler(sampler).setTargetNode(nodes[part]).setTargetPath(prop))
  }

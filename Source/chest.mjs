@@ -1,3 +1,4 @@
+import {restClasp} from './clasp.mjs'
 import {vehicle} from './carrera.mjs'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -20,7 +21,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  const o=new T.MeshStandardMaterial({name,color,roughness:rough,metalness:metal,map:tex[map]||null,normalMap:tier?tex[nrm]||null:null,transparent:alpha<1,opacity:alpha,depthWrite:alpha===1})
  if(o.normalMap)o.normalScale.setScalar(tier===1?.65:1)
  m[name]=o;return o}
- mat('Border',0xffffff,.5,0,'border');mat('Frame',0xffffff,.5,0,'frame');mat('Hide',0xffffff,.5,0,'nappa','nappa-n');mat('Lining',0xffffff,.96,0,'lining')
+ mat('Border',0xffffff,.5,0,'border');mat('Frame',0xffffff,.5,0,'frame');mat('Hide',0xffffff,.5,0,'nappa','nappa-n');mat('Lining',0xffffff,.54,0,'nappa','nappa-n')
  mat('Pepita',0xffffff,.92,0,'pepita')
  mat('Edge',0x864221,.69);mat('Thread',0xc6854b,.74)
  
@@ -38,13 +39,12 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  mat('Glass',0xcad7ea,.065,.21,null,null,.275);mat('Porcelain',0x96928d,.163,0,'satin','paper-n');m.Porcelain.normalScale.setScalar(.027);mat('Milk',0xe2e1de,.234)
  mat('Silver',0xe1e0dd,.28,.65);mat('Windows',0x151d20,.117,.32,null,null,.76);mat('Red',0xaf1012,.24,.32)
  mat('Wine',0x63251b,.73,0,'paper','paper-n');mat('Navy',0x202739,.719,0,'paper','paper-n')
- mat('Pad',0xb37047,.915,0,'nap','paper-n');mat('Well',0x60321e,.81,0,'nap')
+ mat('Pad',0xffffff,.53,0,'nappa','nappa-n');mat('Well',0x60321e,.81,0,'nap')
  mat('PodGold',0xeabb68,.257,.83,'nap','paper-n')
- for(let k of ['Wine','Navy','Pad','PodGold'])m[k].normalScale.setScalar(({Pad:.48,PodGold:.17})[k]||.88);mat('Foil',0xdddcd4,.4,.67)
+ for(let k of ['Wine','Navy','Pad','Lining','PodGold'])m[k].normalScale.setScalar(({Pad:1.3,Lining:1.22,PodGold:.17})[k]||.88);mat('Foil',0xdddcd4,.4,.67)
  mat('Interior',0x111111,.62);mat('Rim',0xe3e1da,.24,.72);mat('Tyre',0x161616,.81)
  mat('Lens',0xd5d8dc,.07,.24,null,null,.27);mat('Lamps',0xffffff,.27,.22,'lamps')
  mat('Badge',0xffffff,.31,.33,'badge');m.Badge.alphaTest=.42
- mat('Crest',0xffffff,.35,.2,'crest',null,.99)
  mat('Glaze',0xffffff,.185,0,'glaze')
  mat('Print',0xffffff,.32,0,'word',null,.9)
  // Tangent-space variation stays attached to the metal and glass during orbit.
@@ -56,7 +56,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  finish(m,'Cognac','Ivory')
  if(shadersOnly)return m;const parts={}
  function group(name,p,x=0,y=0,z=0){const g=new T.Group();g.name=name;parts[name]=g;g.position.set(x,y,z);p?.add(g);return g}
- const root=group('Montlhery'),cab=group('Cabinet',root),lid=group('Lid',root,0,38.56,-21.25),door=group('Front',root,0,.49,20.8),tongue=group('Tab',lid,0,0,42.94),drawer=group('Drawer',root,0,1.08,19.94)
+ const root=group('Montlhery'),cab=group('Cabinet',root),lid=group('Lid',root,0,38.56,-21.25),door=group('Front',root,0,.49,20.8),tongue=group('Tab',lid,0,-.07,42.94),drawer=group('Drawer',root,0,1.08,19.94)
  function mesh(p,geo,ma,x,y,z,rx=0,ry=0,rz=0){
  let obj=new T.Mesh(geo,m[ma]);obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz,'YXZ');p.add(obj);return obj}
  function repeat(geo,ma,w,h){
@@ -132,7 +132,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  box(cab,'Hide',14.36,.69,39.66,-8.8,27.97,-.135,.105)
  box(cab,'Lining',14.25,.09,39.52,-8.8,28.36,-.13,.04)
  box(cab,'Hide',31.97,31,.1,0,22.88,-19.98)
- // Flip-down writing surface, leather and suede.
+ // Flip-down writing surface, stitched nappa leather.
  box(door,'Hide',34.43,38.36,.78,0,18.785,-.105,.115)
  frame('Fascia',door,34.46,38.39,3.18,0,18.785,.291,0,0)
  
@@ -148,8 +148,8 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  box(stay,'Edge',.121,.046,1.055,0,-.311,.5,.016)
  }
  cyl(cab,'Chrome',.223,.16,s*15.905,13.49,19.4,0,H)
- cyl(door,'Brass',.206,.106,s*15.96,13.18,-.665)
- box(door,'Hide',.43,1.351,.142,s*15.942,13.092,-.675,.065)
+ cyl(door,'Brass',.206,.106,s*16.29,13.18,-.739)
+ box(door,'Hide',.43,1.351,.142,s*16.29,13.092,-.665,.065)
  }
  // Fitted lid. Thin frame returns around a recessed textile lining.
  box(lid,'Hide',34.46,1.1,42.44,0,4.68,21.25,.16)
@@ -187,19 +187,19 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  ball(door,'Chrome',.79,.79,.33,0,29.36,.51)
  // The drawer has an actual semicircular cutout, not a decal.
  let notch=new T.Shape();notch.moveTo(-15.8,0);notch.lineTo(15.8,0);notch.lineTo(15.8,5.18);notch.lineTo(2.44,5.18);notch.absarc(0,5.18,2.44,0,-PI,true);notch.lineTo(-15.8,5.18);notch.closePath()
- extrude(drawer,'Hide',notch,.47,0,.035,-.47,.07)
- let st=[[-15.51,.28,.114],[15.51,.28,.114],[15.51,4.97,.114]]
- for(let i=0;i<=24;i++)st.push([2.65*Math.cos(PI*i/24),4.97-2.5*Math.sin(PI*i/24),.114])
- st.push([-15.51,4.97,.114],st[0]);seam(drawer,st)
- let lip=[[-15.73,5.173,.038],[-2.46,5.173,.038]]
- for(let i=1;i<40;i++){let a=PI*i/40;lip.push([-2.468*Math.cos(a),5.187-2.462*Math.sin(a),.048+.005*Math.sin(i)])}
- lip.push([2.46,5.173,.038],[15.73,5.173,.038])
+ extrude(drawer,'Hide',notch,.47,0,.225,-.47,.07).scale.y=.94
+ let st=[[-15.51,.47,.114],[15.51,.47,.114],[15.51,4.92,.114]]
+ for(let i=0;i<=24;i++)st.push([2.65*Math.cos(PI*i/24),4.92-2.41*Math.sin(PI*i/24),.114])
+ st.push([-15.51,4.92,.114],st[0]);seam(drawer,st)
+ let lip=[[-15.73,5.123,.038],[-2.46,5.123,.038]]
+ for(let i=1;i<40;i++){let a=PI*i/40;lip.push([-2.468*Math.cos(a),5.137-2.38*Math.sin(a),.048+.005*Math.sin(i)])}
+ lip.push([2.46,5.123,.038],[15.73,5.123,.038])
  mesh(drawer,new T.TubeGeometry((()=>{let path=new T.CurvePath;for(let i=1;i<lip.length;i++)path.add(new T.LineCurve3(new V(...lip[i-1]),new V(...lip[i])));return path})(),200,.047,6,false),'Edge',0,0,0)
- box(drawer,'Ridge',6.365,2.644,.172,0,3.785,-.794,.077)
+ box(drawer,'Ridge',6.365,2.644,.172,0,3.74,-.794,.077)
 
- box(drawer,'Hide',31.52,.42,38.55,0,.23,-19.62,.09)
- for(let s of [-1,1])box(drawer,'Hide',.49,4.96,38.48,s*15.54,2.58,-19.59,.074)
- box(drawer,'Hide',30.91,4.9,.46,0,2.5,-38.95,.08)
+ box(drawer,'Hide',31.52,.28,38.55,0,.315,-19.62,.09)
+ for(let s of [-1,1])box(drawer,'Hide',.49,4.82,38.48,s*15.54,2.59,-19.59,.074)
+ box(drawer,'Hide',30.91,4.76,.46,0,2.56,-38.95,.08)
  box(drawer,'Pad',30.75,.12,38.43,0,.49,-19.56,.052)
  for(let s of [-1,1]){
  box(drawer,'Edge',.056,.064,38,s*15.27,.571,-19.59,.022)
@@ -236,7 +236,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  plane(sleeve,'Letter',2.58,2.69,t*13.913,1.92,0,0,t*H)
  box(sleeve,'Ridge',.033,.052,4.02,t*13.905,.24,0,.01)}
  plane(sleeve,'Graphics',27.68,4.07,0,3.797,0,-H)
- plane(sleeve,'Crest',1.81,1.73,0,1.955,2.107)
+ plane(sleeve,'Letter',2.13,2.13,0,1.955,2.107)
  for(let n=0;n<10;n++){
  const row=Math.floor(n/2),col=n%2,active=n===0
  const pod=group(active?s<0?'BlackPod':'GoldPod':'Pod'+(s<0?'Black':'Gold')+n,active?pods:stock,s*(3.352+6.704*col),active?3.276:3.874,active?0:-3.743-row*4.799)
@@ -263,6 +263,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  const cover=group('BoxLid',acc,0,4.09,-4.52)
  box(cover,'Hide',11.79,.95,8.35,0,.535,4.12,.117)
  box(cover,'Pad',10.72,.18,7.152,0,.011,4.12,.085)
+ plane(cover,'Letter',2.46,2.46,0,-.09,4.12,H)
  const underside=group('InnerLid',cover,0,-.082,4.12);underside.rotation.x=H;stitch(underside,10.35,6.8,.005)
  let patch=group('CaseDetail',acc,0,2,3.764)
  stitch(patch,11.12,3.31,0)
@@ -309,7 +310,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  cyl(c,'Pot',2.7,.115,0,.53,0)
  tube(c,'Milk',[[2.795,5.492,0],[3.454,5.998,0],[4.123,6.188,0],[4.737,5.965,0],[5.044,5.441,0],[5.064,4.908,0],[4.788,4.261,0],[3.644,2.853,0],[3.172,2.135,0],[2.734,1.619,0]],.308,true)
  ball(c,'Milk',.56,.95,.71,2.995,5.466,0);ball(c,'Milk',.686,1.24,.664,2.886,1.841,0)
- mesh(c,new T.CylinderGeometry(3.042,3.009,.953,18,1,true,-.192,.384),'Crest',0,5.855,0)
+ mesh(c,new T.CylinderGeometry(3.042,3.009,1.16,18,1,true,-.192,.384),'Letter',0,5.855,0)
  }
  const froth=group('Frother',root,-8.71,7.32,11.34)
  turned(froth,'Hide',[[0,0],[5,0],[5.35,.28],[5.32,1.27],[5.16,1.52],[0,1.52]],0,0,0)
@@ -419,9 +420,9 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  o.updateMatrix();let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry
  g.applyMatrix4(o.matrix)
  // Use a common physical grain scale per face. Keep the frother's cylindrical unwrap.
- if(['Hide','Pad','Wine','Navy','Well'].includes(o.material.name)&&p!==froth){
+ if(['Hide','Pad','Lining','Wine','Navy','Well'].includes(o.material.name)&&p!==froth){
  const pos=g.attributes.position,uv=g.attributes.uv
- const [w,h]=o.material.name==='Hide'?([12.6,5.4]):[7,7]
+ const [w,h]=['Hide','Pad','Lining'].includes(o.material.name)?[12.6,5.4]:[7,7]
  const a=new V(),b=new V(),c=new V()
  for(let i=0;i<pos.count;i+=3){
  a.fromBufferAttribute(pos,i);b.fromBufferAttribute(pos,i+1).sub(a);c.fromBufferAttribute(pos,i+2).sub(a);b.cross(c)
@@ -444,12 +445,14 @@ export const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 export function pose(p,t,d=0,l=smooth((t-.065)/.54),f=smooth((t-.48)/.52)){
  p.Lid.rotation.x=-l*1.637
  p.Front.rotation.x=f*H
- p.Tab.scale.y=1-.422*smooth((t-.12)/.49);p.Tab.position.y=1.42*smooth((t-.12)/.49);p.Tab.rotation.x=-.62*smooth(t/.08)+2.26*smooth((t-.12)/.49)
- p.Drawer.position.z=19.94+36.21*d*f
+ restClasp(p)
+ p.Drawer.position.z=19.94+36.21*d*smooth((f-.999)/.001)
  const a=f*H,dy=13.18*Math.cos(a)+.723*Math.sin(a)-13,dz=1.4+13.18*Math.sin(a)-.723*Math.cos(a)
  for(let side of ['StayL','StayR']){
  let s=side==='StayL'?-1:1
- let pos=q=>new V(s*(15.918+.034*q-.273*Math.sin(PI*q)*f),
+ // Ease the stays outboard after clearing the cabinet lip. The drawer
+ // passes between them, including the flared corners of its front.
+ let pos=q=>new V(s*(15.91+.38*(f*smooth((q-.08)/.28)+(1-f)*smooth((q-.88)/.12))+.46*Math.sin(PI*q)*f*smooth(q/.23)),
  13.49+dy*q-2.26*Math.sin(PI*q)*f+5.12*(1-f)*Math.sin(PI*q),
  19.4+dz*q-.966*Math.sin(PI*2*q)*f-.26*(1-f)*Math.sin(2*PI*q))
  for(let j=0;j<14;j++){

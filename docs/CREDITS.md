@@ -1,6 +1,8 @@
 # Sources and credits
 
-This independent 3D reconstruction uses the [Elemento Edition Montlhéry collection](https://elementoedition.com/products/car-edition-nespresso-machine-box) as its reference. The leather, houndstooth, cup marking, front panel, starting image and capsule foil incorporate details from Elemento Edition product images. The products, photographs, marks and designs belong to their respective owners. No official affiliation or manufacturer certification is implied.
+This independent 3D reconstruction uses the [Elemento Edition Montlhéry collection](https://elementoedition.com/products/car-edition-nespresso-machine-box) as its reference. The leather, houndstooth, front panel and starting image incorporate details from Elemento Edition product images. The products, photographs, marks and designs belong to their respective owners. No official affiliation or manufacturer certification is implied.
+
+The Fanan icon and wordmark are vector reconstructions of the [Fanan profile artwork](https://www.instagram.com/fanan_ma/). They appear in the viewer and on the customized packaging, capsule seals, patterned cups and leather box.
 
 ## Vehicle
 
