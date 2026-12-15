@@ -89,17 +89,59 @@ button:disabled{opacity:.45;cursor:wait}
 @media(min-width:721px) and (max-width:839px){#tip{display:none}}
 @media(max-width:720px) and (min-aspect-ratio:3/5){#tip{display:none}}
 @media(min-width:950px) and (max-width:1120px){main.withPanel .caption{display:none}}
-@media(max-width:339px){.open #drawerButton{padding:0 6px}.open #openButton{padding:0 7px}.open #custom{padding:0 8px}}</style></head><body>
+@media(max-width:339px){.open #drawerButton{padding:0 6px}.open #openButton{padding:0 7px}.open #custom{padding:0 8px}}
+/* Stable initial framing and small-screen inspection controls */
+#stage>canvas:not(#preview){position:absolute;inset:0}
+#poster{width:min(78%,67dvh);mix-blend-mode:normal;z-index:1}
+#custom,#tools #pan[aria-pressed=true]{display:flex;background:#31271f;color:#fff;border:none;margin:0;padding:0;visibility:visible}
+#custom:hover,#tools #pan[aria-pressed=true]:hover{background:#64422b;color:#fff}
+#custom svg,.open #custom svg{display:block;width:17px;height:17px}
+#preview{position:absolute;inset:0;pointer-events:none;transform-origin:50% 50%}
+#dock{position:absolute;z-index:2;right:var(--margin);bottom:max(22px,env(safe-area-inset-bottom));width:clamp(84px,12vw,150px);height:clamp(108px,19dvh,185px);border:1px solid #62422e33;border-radius:15px;background:#fff1}
+#dock:hover{background:#fff3;border-color:#77472c99}#dock span{display:grid;place-items:center;position:absolute;bottom:6px;left:6px;background:#30251c;color:white;border-radius:50%;width:27px;height:27px}
+#dock svg{width:16px;height:16px}
+main #tip,main.open #tip{display:flex;top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:11px;gap:6px;padding:0;background:none;transition:opacity .16s}
+main #tip svg{width:16px;height:16px}
+main.zooming #tip,main.withPanel #tip,main.showcase #tip{opacity:0}
+footer{bottom:max(49px,calc(45px + env(safe-area-inset-bottom)))}
+main.inspect .controls,main.inspect #play,main.withPanel #dock{display:none}
+main.inspect footer{display:flex;bottom:max(30px,calc(25px + env(safe-area-inset-bottom)))}
+main.inspect .caption{display:block;width:calc(100% - 100px)}
+main.inspect .eyebrow{margin-bottom:6px}
+#tools{z-index:1}
+main.pan #stage>canvas:last-child{cursor:move}
+@media(max-width:1080px){footer{display:flex}.open .pill{padding:0 14px;font-size:13px}.open .actions{gap:5px}}
+@media(max-width:720px),(pointer:coarse){#tools{display:none!important}}
+@media(max-width:720px){
+footer{bottom:max(46px,calc(42px + env(safe-area-inset-bottom)))}
+.controls{margin:auto}.open .pill{padding:0 11px;font-size:12px}.open #openButton svg{display:none}
+main #tip,main.open #tip{font-size:10px;bottom:max(7px,env(safe-area-inset-bottom))}
+main.inspect footer{bottom:max(35px,calc(28px + env(safe-area-inset-bottom)))}
+#dock{height:min(135px,17dvh);bottom:max(38px,calc(29px + env(safe-area-inset-bottom)))}
+#expand{display:none}#best{font-size:10px;padding:0 8px}
+}
+@media(max-width:375px){.open .pill,.open #drawerButton,.open #openButton{padding:0 8px;font-size:11px}.actions{gap:3px}.logo{font-size:16px}.logo span{font-size:12px}#best i{display:none}}
+@media(max-height:565px){footer{bottom:24px}.inspect .caption{display:block}main:not(.inspect) #tip{display:none}#dock{height:90px;bottom:14px}main.inspect #tip{bottom:5px}}
+@media(min-width:950px){main.withPanel .controls{margin-left:auto}main.withPanel #custom{visibility:hidden}}
+
+@media(min-width:721px){footer{display:grid;grid-template-columns:1fr auto 1fr}.controls{grid-column:2}.caption{display:block}.caption h1{font-size:clamp(28px,3.45vw,52px)}}
+@media(max-height:565px) and (min-width:721px){footer{bottom:32px}.caption h1{font-size:26px}.caption .eyebrow{display:none}main:not(.inspect) #tip{display:flex;bottom:1px;font-size:10px}.controls{margin-bottom:4px}}
+@media(max-width:720px) and (max-height:565px){.caption{display:block;width:auto}.caption h1{font-size:22px}.caption .eyebrow{display:none}main:not(.inspect) .controls{margin:0}.open .pill{font-size:11px;padding:0 7px}}
+@media(max-width:490px) and (max-height:565px){main:not(.inspect) .caption{width:100%}}
+
+#best{white-space:nowrap}.zooming .caption{text-shadow:0 1px 12px #fff,0 0 8px #fff,0 0 4px #fff}
+@media(max-width:330px){#play{display:none}#best{font-size:10px}main #tip,main.open #tip{font-size:9px}main.open .pill,main.open #drawerButton,main.open #openButton{font-size:10px;padding:0 5px}}
+</style></head><body>
 <main id="app">
 <div id="stage"><div id="busy" hidden role="status"><b aria-hidden="true"><strong id="cube"><i></i><i></i><i></i><i></i><i></i><i></i></strong></b><span>Rendering best quality</span></div><img id="poster" src="POSTER_DATA" alt="Cognac leather chest with houndstooth panels"><div id="loading" hidden></div></div>
 <header><div class="logo">ELEMENTO<span>EDITION</span></div>
-<div class="icons"><button id="best" aria-pressed="false"><i></i><span id="bestLabel" aria-live="polite">Best quality</span></button><button id="reset" class="icon" aria-label="Reset view" title="Reset view" data-i="reset"></button><button id="play" class="icon" aria-label="Play presentation" title="Play presentation" data-i="play"></button><button id="expand" class="icon" aria-label="Full screen" title="Full screen" data-i="expand"></button></div></header>
-<div id="tip"><i data-i="orbit"></i>Drag to rotate <span>·</span> Scroll to open</div>
-<div id="tools"><button class="icon" id="plus" title="Zoom in" aria-label="Zoom in" data-i="plus"></button><button class="icon" id="minus" title="Zoom out" aria-label="Zoom out" data-i="minus"></button></div>
+<div class="icons"><button id="best" aria-pressed="false"><i></i><span id="bestLabel" aria-live="polite">Best quality</span></button><button id="custom" class="icon" title="Customize" aria-label="Customize" data-i="sliders"></button><button id="reset" class="icon" aria-label="Reset view" title="Reset view" data-i="reset"></button><button id="play" class="icon" aria-label="Play presentation" title="Play presentation" data-i="play"></button><button id="expand" class="icon" aria-label="Full screen" title="Full screen" data-i="expand"></button></div></header>
+<button id="dock" hidden title="Return to chest" aria-label="Return to chest"><span data-i="back"></span></button><div id="tip"><i data-i="orbit"></i>Drag to rotate <span>·</span> Scroll to open</div>
+<div id="tools"><button class="icon" id="pan" aria-label="Pan view" title="Pan view · Shift + drag" aria-pressed="false" data-i="pan"></button><button class="icon" id="plus" title="Zoom in" aria-label="Zoom in" data-i="plus"></button><button class="icon" id="minus" title="Zoom out" aria-label="Zoom out" data-i="minus"></button></div>
 <footer>
 <div class="caption"><span class="eyebrow" id="sub">Collector coffee chest</span><h1 id="title">Montlhéry</h1></div>
-<div class="controls"><div class="actions"><button id="openButton" class="pill"><i data-i="box"></i><span id="openText">Open chest</span></button><button id="drawerButton" class="pill outline" hidden>Drawer</button></div><input type="range" id="progress" aria-label="Open chest gradually" min="0" max="1000" value="0"></div>
-<button class="pill outline" id="custom"><i data-i="sliders"></i>Customize</button>
+<div class="controls"><div class="actions"><button id="openButton" class="pill"><i data-i="box"></i><span id="openText">Open chest</span></button><button id="drawerButton" class="pill outline" hidden>Drawer</button><button class="pill outline" hidden id="upper">Upper box</button></div><input type="range" id="progress" aria-label="Open chest gradually" min="0" max="1000" value="0"></div>
+
 </footer>
 <aside id="panel" hidden aria-label="Customize and inspect">
 <div class="row"><h2>Customize</h2><button class="icon" id="done" data-i="x" title="Done" aria-label="Done"></button></div>

@@ -4,7 +4,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 const PI=Math.PI, H=PI/2, V=T.Vector3
 // One dye and stitch combination per finish. Folded edges, thread channels and lining use this dye.
-export const leathers={Cognac:['#9c4d25','#d69b68'],Espresso:['#603624','#af8064'],Oxblood:['#802832','#ce7a74'],Onyx:['#292927','#87847e']}
+export const leathers={Cognac:['#b15f38','#d69b68'],Espresso:['#603624','#af8064'],Oxblood:['#802832','#ce7a74'],Onyx:['#292927','#87847e']}
 export function finish(m,key,cloth){
  const [base,thread]=leathers[key]
  const dye=m.Hide.color.set(base)
@@ -47,6 +47,12 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  mat('Crest',0xffffff,.35,.2,'crest',null,.99)
  mat('Glaze',0xffffff,.185,0,'glaze')
  mat('Print',0xffffff,.32,0,'word',null,.9)
+ // Tangent-space variation stays attached to the metal and glass during orbit.
+ if(tier)for(const [k,amount] of Object.entries({Aluminum:.125,Inox:.095,Chrome:.056,Brass:.069,Trim:.071,Glass:.069,Tint:.083,Lens:.054,Windows:.039})){
+ const id=['Glass','Tint','Lens','Windows'].includes(k)?'polish':'brush'
+ const mat=m[k];mat.normalMap=tex[id+'-n']||null;mat.roughnessMap=tex[id+'-r']||null
+ mat.normalScale.setScalar(amount);mat.roughness*=1.38
+ }
  finish(m,'Cognac','Ivory')
  if(shadersOnly)return m;const parts={}
  function group(name,p,x=0,y=0,z=0){const g=new T.Group();g.name=name;parts[name]=g;g.position.set(x,y,z);p?.add(g);return g}
@@ -55,7 +61,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  let obj=new T.Mesh(geo,m[ma]);obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz,'YXZ');p.add(obj);return obj}
  function repeat(geo,ma,w,h){
  let u=geo.attributes.uv;if(!u)return geo
- let scale=ma==='Pepita'?[7.6,8.9]:ma==='Hide'?[12.6,5.4]:ma==='Lining'?[24,5]:null
+ let scale=['Glass','Tint'].includes(ma)?[15,14]:['Chrome','Aluminum','Inox','Trim','Brass'].includes(ma)?[9.5,7.8]:ma==='Pepita'?[7.6,8.9]:ma==='Hide'?[12.6,5.4]:ma==='Lining'?[24,5]:null
  if(scale)for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*w/scale[0],u.getY(i)*h/scale[1])
  return geo}
  function box(p,ma,w,h,d,x,y,z,r=0,rx=0,ry=0,rz=0){
@@ -243,10 +249,25 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  }
  let kit=group('Cups',root,-8.82,28.41,0)
  let acc=group('Box',kit,0,0,-14.6)
- box(acc,'Hide',11.75,4,8.31,0,2,-.4,.13);let patch=group('CaseDetail',acc,0,2,3.764)
+ // Remove the solid core of the upper box and model the turned-in rim.
+ box(acc,'Hide',11.75,.48,8.31,0,.24,-.4,.1)
+ box(acc,'Lining',10.89,.1,7.37,0,.5,-.4,.04)
+ for(let side of [-1,1]){
+ box(acc,'Hide',11.75,3.89,.445,0,2.12,-.4+side*3.935,.084)
+ box(acc,'Hide',.445,3.89,7.56,side*5.651,2.12,-.4,.084)
+ box(acc,'Ridge',11.71,.083,.39,0,4.05,-.4+side*3.935,.038)
+ box(acc,'Ridge',.39,.083,7.535,side*5.651,4.05,-.4,.038)
+ cyl(acc,'Brass',.127,1.551,side*3.89,4.076,-4.51,0,H)
+ box(acc,'Brass',1.42,.69,.058,side*3.89,3.696,-4.562,.021)
+ }
+ const cover=group('BoxLid',acc,0,4.09,-4.52)
+ box(cover,'Hide',11.79,.95,8.35,0,.535,4.12,.117)
+ box(cover,'Pad',10.72,.18,7.152,0,.011,4.12,.085)
+ const underside=group('InnerLid',cover,0,-.082,4.12);underside.rotation.x=H;stitch(underside,10.35,6.8,.005)
+ let patch=group('CaseDetail',acc,0,2,3.764)
  stitch(patch,11.12,3.31,0)
- let smallLid=group('BoxSeam',acc,0,5.18,-.4);smallLid.rotation.x=-H;stitch(smallLid,11.26,7.81,.003)
- box(acc,'Ridge',11.73,.18,8.29,0,4.063,-.4,.052);box(acc,'Hide',11.79,.95,8.35,0,4.625,-.4,.117)
+ let smallLid=group('BoxSeam',cover,0,1.016,4.12);smallLid.rotation.x=-H;stitch(smallLid,11.26,7.81,.003)
+
  for(let s of [-1,1]){
  let q=group(s<0?'StitchBL':'StitchBR',acc,s*5.89,2,-.4);q.rotation.y=H*s;stitch(q,7.78,3.36,.006)
  }
@@ -420,8 +441,7 @@ export function make(tier,tex,shadersOnly=false,binary=null){
  return {root,m,parts,tier}
 }
 export const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
-export function pose(p,t,d=0){
- let l=smooth((t-.065)/.54),f=smooth((t-.48)/.52)
+export function pose(p,t,d=0,l=smooth((t-.065)/.54),f=smooth((t-.48)/.52)){
  p.Lid.rotation.x=-l*1.637
  p.Front.rotation.x=f*H
  p.Tab.scale.y=1-.422*smooth((t-.12)/.49);p.Tab.position.y=1.42*smooth((t-.12)/.49);p.Tab.rotation.x=-.62*smooth(t/.08)+2.26*smooth((t-.12)/.49)

@@ -18,7 +18,7 @@ async function save(kind){
  for(let [name,mat] of Object.entries(m)){if(!used.has(mat))continue
  let gm=doc.createMaterial(name).setBaseColorFactor([...mat.color.toArray(),mat.opacity]).setMetallicFactor(mat.metalness).setRoughnessFactor(mat.roughness)
  if(mat.normalMap)gm.setNormalScale(mat.normalScale.x);if(mat.alphaTest)gm.setAlphaMode('MASK').setAlphaCutoff(.42);if(mat.transparent)gm.setAlphaMode('BLEND').setDoubleSided(true)
- for(let [a,f] of [['map','BaseColor'],['normalMap','Normal']])if(mat[a]){needed.add(mat[a]);gm['set'+f+'Texture'](mat[a]);let t=gm['get'+f+'TextureInfo']();t.setMagFilter(9729).setMinFilter(9987).setWrapS(10497).setWrapT(10497)}
+ for(let [a,f] of [['map','BaseColor'],['normalMap','Normal'],['roughnessMap','MetallicRoughness']])if(mat[a]){needed.add(mat[a]);gm['set'+f+'Texture'](mat[a]);let t=gm['get'+f+'TextureInfo']();t.setMagFilter(9729).setMinFilter(9987).setWrapS(10497).setWrapT(10497)}
  mats[name]=gm}
  for(const t of Object.values(tex))if(!needed.has(t))t.dispose()
  const acc=(type,arr)=>doc.createAccessor().setBuffer(buf).setType(type).setArray(arr)
@@ -32,7 +32,7 @@ async function save(kind){
  for(let i=0;i<ix.length;i+=3)if(ix[i]!==ix[i+1]&&ix[i+1]!==ix[i+2]&&ix[i]!==ix[i+2])clean.push(ix[i],ix[i+1],ix[i+2])
  let n=a.normal;for(let i=0;i<n.count;i++){let x=n.getX(i),y=n.getY(i),z=n.getZ(i),r=Math.hypot(x,y,z);if(r<.0001)n.setXYZ(i,0,1,0);else n.setXYZ(i,x/r,y/r,z/r)}
  let prim=doc.createPrimitive().setAttribute('POSITION',acc('VEC3',a.position.array)).setAttribute('NORMAL',acc('VEC3',n.array)).setIndices(acc('SCALAR',a.position.count>65534?new Uint32Array(clean):new Uint16Array(clean))).setMaterial(mats[o.material.name])
- if(o.material.map)prim.setAttribute('TEXCOORD_0',acc('VEC2',uv))
+ if(o.material.map||o.material.normalMap||o.material.roughnessMap)prim.setAttribute('TEXCOORD_0',acc('VEC2',uv))
  if(o.material.normalMap){
  g.computeTangents()
  const t=a.tangent

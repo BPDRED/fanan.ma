@@ -21,6 +21,7 @@ if(typeof document==='undefined'){
 }
 async function start(script){
  const $=id=>document.getElementById(id),app=$('app'),stage=$('stage'),icons={
+ pan:'M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3m14-6 3 3-3 3m-10 4 3 3 3-3',back:'M9 5l-6 6 6 6M3 11h12q6 0 6 7',
  reset:'M3 10a9 9 0 1 1 2.4 8 M3 4v6h6',
  play:'M7 4l13 8-13 8z',pause:'M8 5v14m8-14v14',
  expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
@@ -40,6 +41,7 @@ async function start(script){
  const footprint={value:1},recess={value:1}
  let premium=false,resetPending=false,want=-1,texture={},shadows=false,selection=null,solo=null,soloBox=null,leather='Cognac',cloth='Ivory',variant='Cups'
  const resultNames=['C · Light','B · Balanced','A · Fine']
+ let panX=0,panY=0,lid=1,lidGoal=1,flap=1,flapGoal=1,upperOpen=0,upperGoal=0,dockKey='',deferredAction=null
  let yaw=-.52,pitch=.236,zoom=1,t=0,to=0,d=0,dt=0,playing=0,clean=false,dirty=true,anim=0,last=0,frame=0,vu=0,vv=0,focus=0,targetYaw=yaw,targetPitch=pitch,targetZoom=zoom
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const V=T.Vector3,PI=Math.PI,clamp=T.MathUtils.clamp
@@ -50,7 +52,7 @@ async function start(script){
  let w=stage.clientWidth,h=stage.clientHeight;if(!h||!w)return
  let pr=Math.min(premium?Math.max(2.5,devicePixelRatio):cur?.level===2?Math.max(1.55,devicePixelRatio):devicePixelRatio,[1,1.5,premium?3:2][cur?.level||0],Math.sqrt((premium?6400000:3500000)/(w*h)))
  footprint.value=Math.max(1,pr/devicePixelRatio);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();redraw()}
- new ResizeObserver(updateSize).observe(stage);updateSize()
+ new ResizeObserver(()=>{updateSize();ui()}).observe(stage);updateSize()
  const key=new T.DirectionalLight(0xfffaf5,1.885);key.position.set(-52,106,84)
  const rim=new T.DirectionalLight(0xfffffe,.814);rim.position.set(58,74,-80)
  const fill=new T.HemisphereLight(0xfffaf5,0xf5eee7,.157)
@@ -100,7 +102,7 @@ async function start(script){
  let haveEnv=false
  const loader=new T.TextureLoader()
  let mapJobs=Object.entries(maps).map(async ([name,s])=>{
- let tex=await loader.loadAsync(s);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;if(name!=='pepita'&&name!=='glaze'&&!name.endsWith('-n'))tex.colorSpace=T.SRGBColorSpace
+ let tex=await loader.loadAsync(s);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;if(name!=='pepita'&&name!=='glaze'&&!name.endsWith('-n')&&!name.endsWith('-r'))tex.colorSpace=T.SRGBColorSpace
  texture[name]=tex})
  function unpack({level,tree}){
  let m=make(level,texture,true),parts={}
@@ -172,8 +174,8 @@ async function start(script){
  vec3 deltaLux=outgoingLight-dyeBase;
  // Limit the wash of the overhead softbox across horizontal leather surfaces.
  float upward=smoothstep(.38,.99,inverseTransformDirection(nonPerturbedNormal,viewMatrix).y);
- vec3 lit=mix(dyeBase,outgoingLight,(1.-.61*upward)*${trim?'.38':'.735'});
- outgoingLight=lit+max(deltaLux-vec3(.27),vec3(0.))*.095;
+ vec3 lit=mix(dyeBase,outgoingLight,(1.-.48*upward)*${trim?'.38':'.735'});
+ outgoingLight=lit*(1.+.116*upward)+max(deltaLux-vec3(.27),vec3(0.))*.095;
  outgoingLight*=mix(1.,.23+.77*insideRoom*edgeRamp,maskRoom*uRecess);
  outgoingLight=pow(max(vec3(0.),outgoingLight),vec3(1.065))*1.037;
  `:`
@@ -253,11 +255,11 @@ async function start(script){
  async function ask(level){
  if(building.has(level)||versions[level])return
  building.add(level)
- let binary=level===2?await binaryReady:null
+ let binary=await binaryReady
  if(worker)worker.postMessage({level,binary})
  else setTimeout(()=>receive(buildGeometry(level,binary)[0]),10)}
  function choose(){
- let v=versions[want]||versions.filter(Boolean).at(-1)
+ let v=versions[want===-1?2:want]
  if(!v||v===cur)return
  units.clear();cur=v;units.add(cur.root);finish(cur.m,leather,cloth)
  setupMotion()
@@ -268,21 +270,20 @@ async function start(script){
  key.castShadow=cur.level>0;floor.visible=false;renderer.shadowMap.needsUpdate=true
  $('status').textContent=resultNames[cur.level]+' detail active'
  app.dataset.detail='CBA'[cur.level];if(cur.level===2){
+ if(!premium&&want===-1){premium=true;qualityStart=performance.now()}
  if(premium)finishQuality()
- else if(want===-1)setTimeout(()=>refine(false),950)
  }
  updateSize();redraw()
  }
  async function receive(data){
  await mapsReady
- let {level}=data;versions[level]=unpack(data);if(level===1&&!premium&&want===-1&&!versions[2])$('best').classList.add('loading');if(level===2){for(let low of versions.slice(0,2))if(low)low.parts.Porsche.add(...versions[2].parts.Porsche.children.filter(x=>!x.userData.ao).map(x=>x.clone()));if(cur&&cur.level!==2){let model=versions[2].parts.Porsche.clone();model.children.filter(x=>x.userData.ao).forEach(x=>x.removeFromParent());let b=new T.Box3().setFromObject(model,true);if(!b.isEmpty())measure.Porsche={center:b.getCenter(new V()).sub(versions[2].parts.Porsche.position),size:b.getSize(new V())}}if(nextSet&&!selection&&!moving){let n=nextSet;nextSet=null;changeSet(n)}}
+ let {level}=data;versions[level]=unpack(data)
  choose()
- if(level<2)setTimeout(()=>ask(level+1),level===0?130:330)
- if(versions[0]&&versions[1]&&versions[2]){worker?.terminate();worker=null}
+ if(cur&&deferredAction){const run=deferredAction;deferredAction=null;requestAnimationFrame(()=>requestAnimationFrame(run))}
  }
  function fallback(){worker?.terminate();worker=null;let pending=[...building];building.clear();pending.forEach(ask)}
  try{let url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));worker=new Worker(url);URL.revokeObjectURL(url);worker.onmessage=e=>receive(e.data);worker.onerror=fallback}catch{worker=null}
- ask(0)
+ ask(2)
  function configure(){
  if(!cur)return
  cur.parts.Porsche.visible=variant==='Porsche';cur.parts.Cups.visible=variant==='Cups'
@@ -307,22 +308,25 @@ async function start(script){
  }
  const smallItem=name=>['Coffee','Pods','Fuoco','Terra'].includes(name),inDrawer=name=>smallItem(name)||name==='Drawer'
  function isolate(name){
- if(!cur||moving)return
+ if(!cur){deferredAction=()=>isolate(name);return}
+ if(moving||returning)return
+ centerView()
+ upperGoal=0;lidGoal=flapGoal=1
  stop()
  if(name&&!(order().includes(name)||['CupBack','TeaBack'].includes(name)))return
  if(selection){
- nextPiece=name;returning=true;targetYaw=-.12;targetPitch=.165;targetZoom=1
+ nextPiece=name;returning=true;targetYaw=d?-.21:-.1;targetPitch=d?.592:.165;targetZoom=1
  vu=vv=0
  }else if(name){
  opening(1);selection=name;returning=false;amount=0
- if(inDrawer(name))dt=1
+ if(inDrawer(name)||d>.9){dt=1;targetPitch=.592;targetYaw=-.21}
  vu=vv=0
  }
  ui();redraw()
  }
  function changeSet(name){
- if(!cur)return
- if(name==='Porsche'&&!versions[2]){nextSet=name;ask(2);return}
+ if(!cur){deferredAction=()=>changeSet(name);return}
+ if(name==='Porsche'&&!cur.parts.Porsche.children.some(n=>!n.userData.ao))return
  if(selection){nextSet=name;isolate(null);return}
  if(moving){nextSet=name;return}
  opening(1)
@@ -332,7 +336,8 @@ async function start(script){
  const p=cur.parts
  cur.root.position.set(0,0,0)
  for(const [k,v] of Object.entries(basePositions))p[k].position.copy(v)
- pose(p,t,d)
+ pose(p,t,d,smooth((t-.065)/.54)*lid,smooth((t-.48)/.52)*flap)
+ p.BoxLid.rotation.x=-1.754*smooth(upperOpen)
  for(let k of sets)p[k].visible=k===variant
  if(moving){
  if(t===1)swap=Math.min(1,swap+(reduced?1:delta*.48))
@@ -342,7 +347,7 @@ async function start(script){
  g.position.y+=.36*smooth(7*u)
  g.position.z+=46*smooth(u/.69)
  g.position.x-=129*smooth((u-.46)/.54)
- if(swap===1){variant=moving;moving=null;items();if(nextSet){let n=nextSet;nextSet=null;changeSet(n)}}
+ if(swap===1){variant=moving;moving=null;items();ui();if(nextSet){let n=nextSet;nextSet=null;changeSet(n)}}
  }
  let world=new V(),u=0,shift=0
  p.Fuoco.position.y=0;p.Fuoco.position.z=-.332;p.Terra.position.z=-5.285;p.Pods.position.z=24.372
@@ -351,10 +356,12 @@ async function start(script){
  const needsD=inDrawer(selection)
  item.traverse(n=>{if(n.userData.ao)n.visible=amount<.03});let allowed=t===1&&(!needsD||d===1)&&!moving
  if(returning){
- if(Math.abs(yaw-targetYaw)<.13&&Math.abs(pitch-targetPitch)<.09&&Math.abs(zoom-1)<.1)amount=Math.max(0,amount-(reduced?1:delta*.77))
+ if(upperOpen<.001&&Math.abs(yaw-targetYaw)<.13&&Math.abs(pitch-targetPitch)<.09&&Math.abs(zoom-1)<.1)amount=Math.max(0,amount-(reduced?1:delta*.77))
  }else if(allowed){
+ const previous=amount
  amount=Math.min(1,amount+(reduced?1:delta*.724))
- if(amount>.74&&amount<1&&!returning){targetYaw=selection==='Porsche'?-.695:selection==='Pods'?-.32:selection==='Coffee'?-.14:['TeaCup','TeaBack'].includes(selection)?0:-.51;targetPitch=needsD?selection==='Drawer'?.55:selection==='Coffee'?.212:.309:.278}
+ if(selection==='Box'&&previous<.82&&amount>=.82)upperGoal=1
+ if(previous<.77&&amount>=.77&&!returning){targetYaw=selection==='Porsche'?-.695:selection==='Pods'?-.32:selection==='Coffee'?-.14:['TeaCup','TeaBack'].includes(selection)?0:-.51;targetPitch=selection==='Box'?.505:needsD?selection==='Drawer'?.55:selection==='Coffee'?.212:.309:.278}
  }
  const pull=smooth((amount-.12)/.57)
  shift=smooth((amount-.52)/.48)
@@ -372,8 +379,7 @@ async function start(script){
  world.z-=10.18*smooth((amount-.267)/.589);world.y+=1.855*smooth((amount-.49)/.21)
  }
  const dx=-world.x*shift,dy=(metric.size.y/2-world.y)*shift,dz=(82-world.z)*pull
- cur.root.position.x=-170*shift
- item.position.x+=170*shift+dx;item.position.y+=dy;item.position.z+=dz
+ item.position.x+=dx;item.position.y+=dy;item.position.z+=dz
  world.add(new V(dx,dy,dz))
  if(returning&&amount===0){item.traverse(n=>{if(n.userData.ao)n.visible=true});
  selection=null;returning=false;ui()
@@ -384,7 +390,7 @@ async function start(script){
  }
  if(!selection)amount=0
  // Only draw the selected assembly after the chest has cleared the frame.
- const soloItem=selection&&shift===1?p[selection]:null
+ const soloItem=selection&&amount>=.31?p[selection]:null
  if(cur.isolated!==soloItem){
  cur.root.traverse(o=>o.layers.enable(0))
  if(soloItem){cur.root.traverse(o=>o.layers.disable(0));soloItem.traverse(o=>o.layers.enable(0))}
@@ -395,6 +401,8 @@ async function start(script){
  function home(name){targetYaw=name==='Porsche'?-.74:name?-.6:t>.2?-.15:-.52;targetPitch=name==='Drawer'||name==='Coffee'?.58:name?.255:t>.2?.147:.236;targetZoom=1;vu=vv=0;redraw()}
  function stop(){playing=0;$('play').innerHTML=ico('play');$('play').setAttribute('aria-label','Play presentation');$('play').title='Play presentation'}
  function opening(value,center=true){
+ if(!cur){deferredAction=()=>opening(value,center);return}
+ lidGoal=flapGoal=1;centerView()
  if(moving)return
  if(selection){resetPending=value===0;isolate(null);return}
  stop();to=clamp(value,0,1);if(to<1)dt=0
@@ -406,11 +414,13 @@ async function start(script){
  let inspect=!!selection
  $('title').textContent=inspect?labels[selection]:'Montlhéry'
  $('sub').textContent=inspect?'Individual view':'Collector coffee chest'
- $('openText').textContent=inspect?'Return to chest':to>.5?'Close chest':'Open chest'
+ app.classList.toggle('inspect',inspect)
+ $('upper').hidden=inspect||t<.98||variant!=='Cups'
+ $('openText').textContent=to>.5?'Close chest':'Open chest'
  $('progress').hidden=inspect;$('drawerButton').hidden=inspect||t<.98
  $('drawerButton').textContent=dt?'Shut drawer':'Drawer'
  app.classList.toggle('open',t>.98&&!inspect)
- $('tip').innerHTML=ico('orbit')+(inspect?'Drag to rotate &nbsp; · &nbsp; Pinch to zoom':t>.95?'Select a piece to inspect':matchMedia('(pointer:coarse)').matches?'Drag to rotate &nbsp; · &nbsp; Pinch to zoom':'Drag to rotate &nbsp; · &nbsp; Scroll to open')
+ $('tip').innerHTML=ico('orbit')+(matchMedia('(pointer:coarse)').matches||innerWidth<721?'Drag to rotate &nbsp; · &nbsp; Pinch to zoom &nbsp; · &nbsp; Two fingers to pan':'Drag to rotate &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Pinch to zoom')
  $('tip').style.visibility=playing?'hidden':''
  }
  function items(){
@@ -430,65 +440,120 @@ async function start(script){
  changeSet(set)}
  $('custom').onclick=()=>{stop();showPanel(true)}
  $('done').onclick=()=>showPanel(false)
- $('quality').onchange=()=>{resetFeedback();want=Number($('quality').value);choose();updateSize()
+ $('quality').onchange=()=>{resetFeedback();want=Number($('quality').value);ask(want===-1?2:want);choose();updateSize()
  if(cur)$('status').textContent=resultNames[cur.level]+' detail active'
  if(want===-1&&cur?.level===2)refine(false)}
  $('shade').onclick=()=>{shadows=!shadows;$('shade').setAttribute('aria-pressed',shadows)
  foot.visible=shadows;redraw()}
- $('reset').onclick=()=>{stop();if(selection){resetPending=true;isolate(null);return}opening(0);home(null);targetYaw=-.52;targetPitch=.236}
- $('openButton').onclick=()=>{if(!cur||moving)return;if(selection)isolate(null);else opening(to>.5?0:1)}
- $('drawerButton').onclick=()=>{stop();dt=1-dt;targetPitch=dt?.592:.165;targetYaw=dt?-.21:-.1;targetZoom=1;ui();redraw()}
- $('progress').oninput=e=>{stop();if(moving)return;t=to=Number(e.target.value)/1000;dt=d=0;targetPitch=.236-.078*t;targetYaw=-.52+.45*t;ui();redraw()}
- $('play').onclick=()=>{if(!cur||moving)return;if(playing){stop();ui();return}if(selection){resetPending=true;isolate(null);return}
+ $('reset').onclick=()=>{stop();centerView();if(selection){home(selection);return}opening(0);home(null);targetYaw=-.52;targetPitch=.236}
+ $('upper').onclick=()=>{if(!selection)isolate('Box')}
+ $('openButton').onclick=()=>{if(!cur){deferredAction=()=>opening(1);return}if(moving)return;if(selection)isolate(null);else opening(to>.5?0:1)}
+ $('drawerButton').onclick=()=>{stop();centerView();flapGoal=1;dt=1-dt;targetPitch=dt?.592:.165;targetYaw=dt?-.21:-.1;targetZoom=1;ui();redraw()}
+ $('progress').oninput=e=>{stop();if(moving)return;centerView();lidGoal=flapGoal=1;t=to=Number(e.target.value)/1000;dt=d=0;targetPitch=.236-.078*t;targetYaw=-.52+.45*t;ui();redraw()}
+ $('play').onclick=()=>{if(!cur){deferredAction=()=>$('play').click();return}if(moving)return;centerView();lidGoal=flapGoal=1;if(playing){stop();ui();return}if(selection){resetPending=true;isolate(null);return}
  if(t>.001||moving){opening(0);return}
  t=to=d=dt=0;vu=vv=0;playing=performance.now();$('play').innerHTML=ico('pause');$('play').setAttribute('aria-label','Pause presentation');$('play').title='Pause presentation';ui();redraw()}
  $('expand').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(app.requestFullscreen)await app.requestFullscreen();else throw 0}catch{app.classList.toggle('showcase');if(app.classList.contains('showcase')){let restore=document.createElement('button');restore.className='icon';restore.innerHTML=ico('x');restore.style.cssText='position:absolute;top:12px;right:12px';app.append(restore);restore.onclick=()=>{restore.remove();app.classList.remove('showcase')}}}}
- const changeZoom=s=>{stop();targetZoom=clamp(targetZoom*s,.64,3.6);redraw()}
+ const changeZoom=(s,x,y)=>{
+ stop()
+ const z=clamp(targetZoom*s,.64,5),ratio=z/targetZoom
+ const b=canvas.getBoundingClientRect()
+ const px=x===undefined?0:(x-b.left)/b.width-.5,py=y===undefined?0:(y-b.top)/b.height-.5
+ panX=px+(panX-px)*ratio;panY=py+(panY-py)*ratio
+ targetZoom=z;panBy(0,0);redraw()}
  $('plus').onclick=()=>changeZoom(1.23);$('minus').onclick=()=>changeZoom(1/1.23)
  const ray=new T.Raycaster(),pointer=new T.Vector2()
  function hit(e){
  const rect=canvas.getBoundingClientRect()
  pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2)
  ray.setFromCamera(pointer,camera)
- let hits=ray.intersectObject(cur.root,true)
+ ray.layers.enableAll();let hits=ray.intersectObject(cur.root,true)
  for(let h of hits){let o=h.object,tag=null,visible=true
- while(o){if(!o.visible)visible=false;if(o.name==='Stock')tag='Pods';if(!tag&&(labels[o.name]||['Lid','Front','Tab','Cabinet'].includes(o.name)))tag=o.name;o=o.parent}
+ while(o){if(!o.visible)visible=false;if(o.name==='Stock')tag='Pods';if(!tag&&(labels[o.name]||['Lid','Front','Tab','Cabinet','BoxLid'].includes(o.name)))tag=o.name;o=o.parent}
  if(visible&&tag)return tag}}
- let pointers=new Map(),from=null,pinch=0
- function sep(){let [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+ let pointers=new Map(),from=null,gesture=null,panMode=false
+ function metrics(){
+ const pts=Array.from(pointers.values()),x=pts.reduce((a,p)=>a+p.x,0)/pts.length,y=pts.reduce((a,p)=>a+p.y,0)/pts.length
+ return {x,y,r:Math.max(8,Math.hypot(...pts.map(p=>Math.hypot(p.x-x,p.y-y))))}
+ }
+ function panBy(x,y){
+ const w=stage.clientWidth,h=stage.clientHeight
+ panX=clamp(panX+x/w,-.43*targetZoom,.43*targetZoom)
+ panY=clamp(panY+y/h,-.43*targetZoom,.43*targetZoom)
+ vu=vv=0;redraw()
+ }
+ $('pan').onclick=()=>{panMode=!panMode;app.classList.toggle('pan',panMode);$('pan').setAttribute('aria-pressed',panMode)}
+ canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
  if(!cur||returning||moving||selection&&amount<1)return
  if(!$('panel').hidden&&innerWidth<950){showPanel(false);return}
  stop();ui();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
  vu=vv=0
- if(pointers.size===2){pinch=sep();from=null}
- else from={x:e.clientX,y:e.clientY,t:performance.now(),tag:selection&&selection!=='Drawer'?null:hit(e),moved:false,d}}
+ if(pointers.size>1){gesture=metrics();from=null;return}
+ const tag=hit(e)
+ from={x:e.clientX,y:e.clientY,tag,moved:false,d,top:upperOpen,l:lid,f:flap,pan:panMode||e.button!==0||e.shiftKey||(!tag&&zoom>1.03)}
+ }
  canvas.onpointermove=e=>{
  let p=pointers.get(e.pointerId);if(!p)return
  let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
- if(pointers.size===2){let r=sep();if(pinch)changeZoom(r/pinch);pinch=r;return}
+ if(pointers.size>1&&gesture){
+ const g=metrics()
+ if(pointers.size===2)changeZoom(g.r/gesture.r,gesture.x,gesture.y)
+ panBy(g.x-gesture.x,g.y-gesture.y);gesture=g;return
+ }
  if(!from)return
  let tx=e.clientX-from.x,ty=e.clientY-from.y
  if(!from.moved&&Math.hypot(tx,ty)<4)return
- if(!from.moved){from.moved=true;from.pull=from.tag==='Drawer'&&t>.98&&Math.abs(ty)>Math.abs(tx)}
- if(from.pull){d=dt=clamp(from.d+ty/120,0,1);redraw();return}
+ if(!from.moved){
+ from.moved=true;const vertical=Math.abs(ty)>Math.abs(tx)*1.08
+ if(!from.pan&&vertical){
+ if(selection==='Box'&&from.tag==='BoxLid')from.pull='box'
+ else if(!selection&&t>.98){
+ if(from.tag==='Drawer')from.pull='drawer'
+ if(from.tag==='Front'&&d<.01)from.pull='front'
+ if(from.tag==='Lid'||from.tag==='Tab')from.pull='lid'
+ }
+ }}
+ if(from.pan){panBy(dx,dy);return}
+ if(from.pull){
+ const travel=ty/Math.min(stage.clientHeight*.28,185)
+ if(from.pull==='drawer'){d=dt=clamp(from.d+travel,0,1)}
+ if(from.pull==='box')upperOpen=upperGoal=clamp(from.top-travel,0,1)
+ if(from.pull==='front')flap=flapGoal=clamp(from.f+travel,0,1)
+ if(from.pull==='lid')lid=lidGoal=clamp(from.l-travel,.04,1)
+ redraw();return}
  vu=-dx*.007;vv=dy*.006;targetYaw+=vu;targetPitch=clamp(targetPitch+vv,selection?-1.29:.035,1.42);redraw()}
  function end(e){
- pointers.delete(e.pointerId);if(!from)return
- if(from.pull){dt=d>.45?1:0;ui();redraw()}
- else if(!from.moved&&e.type==='pointerup'&&(!selection||selection==='Drawer')){
+ pointers.delete(e.pointerId)
+ if(pointers.size>1){gesture=metrics();return}
+ gesture=null
+ if(!from)return
+ if(from.pull){
+ if(from.pull==='drawer')dt=d>.45?1:0
+ if(from.pull==='box')upperGoal=upperOpen>.5?1:0
+ ui();redraw()
+ }else if(!from.moved&&e.type==='pointerup'&&e.button===0){
  let k=from.tag
- if(selection==='Drawer'){if(smallItem(k))isolate(k)}
- else if(k==='Drawer')$('drawerButton').click()
+ if(selection==='Box'&&(k==='Box'||k==='BoxLid'))toggleBox()
+ else if(selection==='Drawer'){if(smallItem(k))isolate(k)}
+ else if(!selection){
+ if(k==='Drawer'&&t>.98)$('drawerButton').click()
  else if(k==='Coffee'&&d>.4)isolate(k)
+ else if(t>.93&&(k==='Box'||k==='BoxLid'))isolate('Box')
  else if(t>.93&&labels[k]&&k!=='Coffee')isolate(k)
- else if(k)opening(to>.5?0:1)}
+ else if(t>.98&&(k==='Lid'||k==='Tab')){lidGoal=lidGoal>.5?.04:1;redraw()}
+ else if(t>.98&&k==='Front'&&d===0){flapGoal=flapGoal>.5?0:1;redraw()}
+ else if(k)opening(to>.5?0:1)
+ }}
  from=null}
- canvas.onpointerup=end;canvas.onpointercancel=end
+ canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=e=>{if(pointers.has(e.pointerId))end(e)}
  canvas.onwheel=e=>{
  if(!cur||moving||returning||selection&&amount<1)return
  let steps=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?480:1)
- if(e.ctrlKey||e.metaKey||selection){e.preventDefault();changeZoom(Math.exp(-steps*.0028));return}
+ if(e.ctrlKey||e.metaKey){e.preventDefault();changeZoom(Math.exp(-steps*.009),e.clientX,e.clientY);return}
+ if(e.shiftKey||panMode||Math.abs(e.deltaX)>.1||((selection||targetZoom>1.01)&&!e.deltaMode&&Math.abs(steps)<74)){
+ e.preventDefault();panBy(-e.deltaX,-steps);return}
+ if(selection||targetZoom>1.01){e.preventDefault();changeZoom(Math.exp(-steps*.0028),e.clientX,e.clientY);return}
  if(to===1&&steps>0||to===0&&steps<0)return
  e.preventDefault();opening(to+clamp(steps/620,-.21,.21),false)
  targetYaw=-.52+.42*to;targetPitch=.236-.071*to
@@ -501,6 +566,42 @@ async function start(script){
  else if(e.key==='-')changeZoom(1/1.19)
  else if(e.key.startsWith('Arrow')){stop();e.preventDefault();targetYaw+=e.key==='ArrowLeft'?-.22:e.key==='ArrowRight'?.22:0;targetPitch=clamp(targetPitch+(e.key==='ArrowUp'?.14:e.key==='ArrowDown'?-.14:0),.04,1.4);redraw()}
  })
+ // Render the unselected pieces once into a separate, stationary return control.
+ const dock=$('dock'),preview=document.createElement('canvas')
+ preview.id='preview';preview.hidden=true;preview.setAttribute('aria-hidden','true')
+ stage.insertBefore(preview,canvas)
+ dock.onclick=()=>{if(!returning)isolate(null)}
+ function centerView(){panX=panY=vu=vv=0;targetZoom=1;if(panMode)$('pan').click()}
+ function toggleBox(){upperGoal=upperGoal>.5?0:1;redraw()}
+ function dockPose(w,h,phase){
+ if(!phase){if(dockKey){preview.width=preview.height=1}preview.hidden=dock.hidden=true;dockKey='';return}
+ const src=cur.parts[selection],key=[selection,w,h,variant,leather,cloth,d,cur.level].join('/')
+ if(dockKey!==key){
+ dockKey=key
+ const c=camera.clone(),pitch0=d?.592:.165,yaw0=d?-.21:-.1
+ const at=new V(0,38.2-3.4*d,6+8*d)
+ const vr=1/Math.tan(c.fov*PI/360),frac=h<565?.608:w<721?.68:.75
+ const r=Math.max((99.7+16*d)/frac,62/(w<721?.84:.825)/c.aspect)*.5*vr+7
+ c.zoom=1;c.position.set(r*Math.sin(yaw0)*Math.cos(pitch0),at.y+r*Math.sin(pitch0),at.z+r*Math.cos(yaw0)*Math.cos(pitch0))
+ c.near=.4;c.lookAt(at);c.setViewOffset(w,h,0,(w<721&&h>565?.046:h<565?.024:.021)*h,w,h)
+ const visible=src.visible;src.visible=false
+ cur.root.traverse(o=>o.layers.enable(0))
+ renderer.shadowMap.needsUpdate=true;renderer.render(scene,c)
+ preview.width=canvas.width;preview.height=canvas.height
+ preview.getContext('2d').drawImage(canvas,0,0)
+ src.visible=visible;cur.root.traverse(o=>o.layers.disable(0));src.traverse(o=>o.layers.enable(0))
+ renderer.shadowMap.needsUpdate=true
+ }
+ dock.hidden=false;preview.hidden=false
+ const box=dock.getBoundingClientRect(),bounds=stage.getBoundingClientRect()
+ const scale=Math.min(box.height/(h*.94),box.width/(Math.min(w*.85,h*.51)))
+ const s=1+(scale-1)*phase
+ const x=box.left+box.width*.5-bounds.left-w*.5,y=box.top+box.height*.5-bounds.top-h*.5-(w<721?.015:.042)*h*scale
+ preview.style.transform='translate('+x*phase+'px,'+y*phase+'px) scale('+s+')'
+ preview.style.zIndex=phase>.98?'1':'0'
+ dock.style.opacity=smooth((phase-.8)*5)
+ dock.style.pointerEvents=phase<.95?'none':'auto'
+ }
  function render(now){
  frame=0;if(!cur||!alive)return
  let delta=Math.min(.048,(now-last)/1000||.017);last=now
@@ -515,7 +616,9 @@ async function start(script){
  let a=reduced?1:1-Math.exp(-delta*12)
  if(!pointers.size&&Math.abs(vu)+Math.abs(vv)>.001&&!playing){vu*=.79;vv*=.76;targetYaw+=vu;targetPitch=clamp(targetPitch+vv,selection?-1.29:.035,1.42)}
  function move(v,goal,step){return v+clamp(goal-v,-step,step)}
- if(!playing){if(t===1||dt===0)d=move(d,dt,reduced?1:delta*1.63);if(d===0||to>=t)t=move(t,to,reduced?1:delta*.49)}
+ lid=move(lid,lidGoal,reduced?1:delta*1.82);flap=move(flap,flapGoal,reduced?1:delta*1.85)
+ upperOpen=move(upperOpen,upperGoal,reduced?1:delta*1.38)
+ if(!playing){if((t===1&&flap===1)||dt===0)d=move(d,dt,reduced?1:delta*1.63);if(d===0||to>=t)t=move(t,to,reduced?1:delta*.49)}
  if(openBefore!==(t>.98))ui()
  if(Math.abs(targetYaw-yaw)>PI)yaw+=Math.round((targetYaw-yaw)/(2*PI))*2*PI; yaw+=(targetYaw-yaw)*a;pitch+=(targetPitch-pitch)*a;zoom+=(targetZoom-zoom)*a
  const {world,u,shift}=advance(delta)
@@ -525,16 +628,24 @@ async function start(script){
  let z=f*6+8*d,cy=22+17.4*l-1.2*f-3.4*d
  let targetHeight=58.7+38*l+3*f+16*d,span=59+3*f
  const vr=1/Math.tan(camera.fov*PI/360)
- let frac=h<565?.72:narrow?.68:.75
+ let frac=h<565?.608:narrow?.68:.75
  if(side)frac=.78
  let distance=Math.max(targetHeight/frac,span/(narrow?.84:.825)/camera.aspect)*.5*vr+7
 
+ // The poster and the closed camera share a square 186-unit projection.
+ const depart=smooth(t/.38)
+ const square=Math.min(.78*w,.67*h)
+ distance=186+(distance-186)*depart
  let at=new V(0,cy,z)
  if(selection){
  let size=measure[selection].size,diag=Math.hypot(size.x,size.z)
  let big=Math.max(diag,size.y*1.14)
  let dest=vr*.5*Math.max(big/frac,diag/.79/camera.aspect)*1.065
  if(selection==='Coffee')dest*=.78;if(selection==='Machine')dest*=.84;if(selection==='Porsche')dest*=.816;if(smallItem(selection))dest*=.95;if(['Cup','CupBack','TeaCup','TeaBack'].includes(selection))dest*=.885
+ if(selection==='Box'){
+ dest*=1+.19*smooth(upperOpen)
+ world.y+=2.84*smooth(upperOpen);world.z-=1.1*smooth(upperOpen)
+ }
  at.lerp(world,u)
  distance+=(dest-distance)*smooth((u-.09)/.91)
  foot.scale.set(1+shift*(size.x/40-1),1+shift*(size.z/45-1),1);base.scale.set(1+shift*(diag/72-1),1+shift*(diag/72-1),1)
@@ -542,16 +653,19 @@ async function start(script){
  foot.position.set(-170*shift*(1-shift),-.04,1+81*shift)
  base.position.set(11*(1-shift)+4,-.055,-7+86*shift)
  key.target.position.set(0,0,82*shift);key.position.set(-52,106,84+82*shift)
-  let r=distance/zoom
+  let r=distance;camera.zoom=zoom*((square/h)*(1-depart)+depart)
  camera.position.set(at.x+r*Math.sin(yaw)*Math.cos(pitch),at.y+r*Math.sin(pitch),at.z+r*Math.cos(yaw)*Math.cos(pitch))
  camera.near=Math.max(.15,r*.095);camera.lookAt(at)
- camera.setViewOffset(w,h,0,(side?-.027:narrow&&h>565?.046:.007)*h,w,h)
- let stamp=[t,d,selection,amount,swap,variant,cur.level].join(':')
+ camera.setViewOffset(w,h,-panX*w+square*.039*(1-depart),square*.045*(1-depart)+((side?-.027:narrow&&h>565?.046:h<565?.024:.021)*depart-panY)*h,w,h)
+ app.classList.toggle('zooming',Math.abs(targetZoom-1)>.035)
+ const phase=selection&&amount>=.31?.001+.999*smooth((amount-.31)/.58):0
+ dockPose(w,h,phase)
+ let stamp=[t,d,upperOpen,lid,flap,selection,amount,swap,variant,cur.level].join(':')
  if(stamp!==render.stamp){renderer.shadowMap.needsUpdate=true;render.stamp=stamp}
  renderer.render(scene,camera)
- $('poster').hidden=true
+ $('poster').hidden=true;app.classList.add('ready')
  dirty=false
- if(playing||moving||returning||selection&&amount<1||t!==to||d!==dt||Math.abs(targetZoom-zoom)+Math.abs(targetPitch-pitch)+Math.abs(targetYaw-yaw)>.0004||Math.abs(vu)+Math.abs(vv)>.001&&!pointers.size)redraw()
+ if(upperOpen!==upperGoal||lid!==lidGoal||flap!==flapGoal||playing||moving||returning||selection&&amount<1||t!==to||d!==dt||Math.abs(targetZoom-zoom)+Math.abs(targetPitch-pitch)+Math.abs(targetYaw-yaw)>.0004||Math.abs(vu)+Math.abs(vv)>.001&&!pointers.size)redraw()
  }
  document.addEventListener('visibilitychange',()=>{alive=!document.hidden;if(alive)redraw()})
  canvas.onwebglcontextrestored=()=>location.reload()

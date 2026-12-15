@@ -12,6 +12,7 @@ export function vehicle(car,materials,compressed){
  for(let i=0;i<n;i++){
  for(let k=0;k<3;k++){pos[3*i+k]=v.getInt16(start+2*k,true)/2048;norm[3*i+k]=v.getInt8(start+6+k)/127}
  if(stride===13){uv[2*i]=v.getInt16(start+9,true)/8192;uv[2*i+1]=1-v.getInt16(start+11,true)/8192}
+ else if(ids[name]==='Windows'||ids[name]==='Lens'){uv[2*i]=pos[3*i]*.178+pos[3*i+2]*.127;uv[2*i+1]=pos[3*i+1]*.24-pos[3*i+2]*.05}
  start+=stride}
  let geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(norm,3));geo.setAttribute('uv',new T.BufferAttribute(uv,2))

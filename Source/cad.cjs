@@ -2,7 +2,7 @@
 const fs=require('node:fs'),cad=require('replicad'),init=require('replicad-opencascadejs')
 const out=process.argv[2]||'../CAD'
 const W=345,D=425,H=440,front=-D/2,rear=D/2,half=W/2,rim=H-54.4
-const leather='#9c4d25',grain=leather,textile='#c8c4b9',metal='#afb3b7',fitting='#607e8b'
+const leather='#b15f38',grain=leather,textile='#c8c4b9',metal='#afb3b7',fitting='#607e8b'
 async function save(open,fit){
  const parts=[]
  function part(name,shape,col=leather,group='body'){
